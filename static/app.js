@@ -1,0 +1,913 @@
+/* VelociType Core Typing Engine & Live Telemetry */
+
+(() => {
+  "use strict";
+
+  const STORAGE_KEYS = {
+    theme: "velocitype_theme",
+    caretStyle: "velocitype_caret_style",
+    confidence: "velocitype_confidence",
+    keyboard: "velocitype_keyboard",
+    pbs: "velocitype_pbs",
+    runs: "velocitype_runs",
+  };
+
+  const MODE_VALUES = {
+    time: [15, 30, 60],
+    words: [10, 25, 50],
+    quote: [1],
+  };
+
+  const state = {
+    mode: "time",
+    modeValue: 15,
+    punctuation: false,
+    numbers: false,
+    confidenceMode: false,
+    showKeyboard: true,
+    caretStyle: "line",
+    theme: "midnight",
+
+    words: [],
+    quoteSource: null,
+    wordIndex: 0,
+    typedWords: [],
+
+    started: false,
+    finished: false,
+    startTime: null,
+    timerId: null,
+    sampleTimerId: null,
+    timeLeft: 15,
+    elapsedSeconds: 0,
+
+    totalKeystrokes: 0,
+    correctKeystrokes: 0,
+    wpmTimeline: [],
+    missedKeys: {},
+    tabPressed: false,
+  };
+
+  // DOM References
+  const el = {
+    html: document.documentElement,
+    typingView: document.getElementById("typing-view"),
+    resultsView: document.getElementById("results-view"),
+    typingBox: document.getElementById("typing-box"),
+    wordsContainer: document.getElementById("words-container"),
+    caret: document.getElementById("caret"),
+    focusOverlay: document.getElementById("focus-overlay"),
+    progressFill: document.getElementById("progress-fill"),
+    hudCounter: document.getElementById("hud-counter"),
+    hudUnit: document.getElementById("hud-unit"),
+    liveWpm: document.getElementById("live-wpm"),
+    liveAcc: document.getElementById("live-acc"),
+    capsWarning: document.getElementById("capslock-warning"),
+    testModeGroup: document.getElementById("test-mode-group"),
+    modeValuesGroup: document.getElementById("mode-values-group"),
+    modifierToggles: document.getElementById("modifier-toggles"),
+    keyboardToggle: document.getElementById("keyboard-toggle"),
+    virtualKeyboard: document.getElementById("virtual-keyboard"),
+    confidenceToggle: document.getElementById("confidence-toggle"),
+    confidenceState: document.getElementById("confidence-state"),
+    caretStyleSelect: document.getElementById("caret-style-select"),
+    themeSwatches: document.getElementById("theme-swatches"),
+    restartBtn: document.getElementById("restart-btn"),
+    brandReset: document.getElementById("brand-reset"),
+    nextTestBtn: document.getElementById("next-test-btn"),
+    sideRank: document.getElementById("side-rank"),
+    sideModePb: document.getElementById("side-mode-pb"),
+    sideAllPb: document.getElementById("side-all-pb"),
+    sideRuns: document.getElementById("side-runs"),
+    liveSparkline: document.getElementById("live-sparkline"),
+    weakKeysList: document.getElementById("weak-keys-list"),
+    telCorrect: document.getElementById("tel-correct"),
+    telErrors: document.getElementById("tel-errors"),
+    telWords: document.getElementById("tel-words"),
+    resWpm: document.getElementById("res-wpm"),
+    resAcc: document.getElementById("res-acc"),
+    resRaw: document.getElementById("res-raw"),
+    resChars: document.getElementById("res-chars"),
+    resPb: document.getElementById("res-pb"),
+    resTime: document.getElementById("res-time"),
+    rankBadge: document.getElementById("rank-badge"),
+    pbBadge: document.getElementById("pb-badge"),
+    resultsModeLabel: document.getElementById("results-mode-label"),
+    quoteSource: document.getElementById("quote-source"),
+    wpmChart: document.getElementById("wpm-chart"),
+    pbFooter: document.getElementById("pb-footer"),
+  };
+
+  // --- Preferences ---
+  function loadPreferences() {
+    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "midnight";
+    applyTheme(savedTheme, false);
+
+    const savedCaret = localStorage.getItem(STORAGE_KEYS.caretStyle) || "line";
+    state.caretStyle = savedCaret;
+    el.caret.setAttribute("data-style", savedCaret);
+    el.caretStyleSelect.value = savedCaret;
+
+    const savedConfidence = localStorage.getItem(STORAGE_KEYS.confidence);
+    state.confidenceMode = savedConfidence === "true";
+    updateConfidenceUI();
+
+    const savedKeyboard = localStorage.getItem(STORAGE_KEYS.keyboard);
+    state.showKeyboard = savedKeyboard === null ? true : savedKeyboard === "true";
+    updateKeyboardUI();
+
+    updateProfilePanel();
+  }
+
+  function applyTheme(themeName, redraw = true) {
+    state.theme = themeName;
+    el.html.setAttribute("data-theme", themeName);
+    el.themeSwatches.querySelectorAll("[data-theme-option]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.themeOption === themeName);
+    });
+    if (redraw) {
+      drawSparkline();
+      if (state.finished) drawWpmChart();
+    }
+  }
+
+  function updateConfidenceUI() {
+    el.confidenceState.textContent = state.confidenceMode ? "ON" : "OFF";
+    el.confidenceToggle.classList.toggle("active", state.confidenceMode);
+  }
+
+  function updateKeyboardUI() {
+    el.keyboardToggle.classList.toggle("active", state.showKeyboard);
+    el.virtualKeyboard.classList.toggle("hidden", !state.showKeyboard);
+  }
+
+  // --- Live Keyboard Visualizer ---
+  function flashVirtualKey(key, isCorrect) {
+    if (!state.showKeyboard) return;
+    const normalized = key.toLowerCase();
+    const keyEl = el.virtualKeyboard.querySelector(`[data-key="${CSS.escape(normalized)}"]`);
+    if (!keyEl) return;
+
+    const cls = isCorrect ? "hit" : "miss";
+    keyEl.classList.remove("hit", "miss");
+    void keyEl.offsetWidth;
+    keyEl.classList.add(cls);
+    setTimeout(() => keyEl.classList.remove(cls), 140);
+  }
+
+  // --- Fetching Words ---
+  async function loadWords() {
+    const count = state.mode === "words" ? state.modeValue : 80;
+    const params = new URLSearchParams({
+      mode: state.mode,
+      count: String(count),
+      punctuation: String(state.punctuation),
+      numbers: String(state.numbers),
+    });
+
+    try {
+      const response = await fetch(`/api/words?${params.toString()}`);
+      if (!response.ok) throw new Error("Failed to fetch words");
+      const data = await response.json();
+      state.words = data.words || [];
+      state.quoteSource = data.source || null;
+    } catch {
+      state.words = [
+        "velocity", "rhythm", "keyboard", "focus", "practice", "stream",
+        "accuracy", "speed", "python", "fastapi", "minimal", "signal",
+        "typing", "smooth", "caret", "design", "browser", "latency",
+      ];
+      state.quoteSource = null;
+    }
+
+    state.typedWords = state.words.map(() => "");
+    renderWords();
+  }
+
+  // --- Rendering Words & Smooth Caret ---
+  function renderWords() {
+    el.wordsContainer.innerHTML = "";
+    const fragment = document.createDocumentFragment();
+
+    state.words.forEach((word, wIdx) => {
+      const wordEl = document.createElement("div");
+      wordEl.className = "word";
+      wordEl.dataset.index = String(wIdx);
+
+      for (let cIdx = 0; cIdx < word.length; cIdx++) {
+        const charSpan = document.createElement("span");
+        charSpan.className = "letter";
+        charSpan.textContent = word[cIdx];
+        wordEl.appendChild(charSpan);
+      }
+      fragment.appendChild(wordEl);
+    });
+
+    el.wordsContainer.appendChild(fragment);
+    el.wordsContainer.scrollTop = 0;
+    updateWordVisuals(0);
+    requestAnimationFrame(positionCaret);
+  }
+
+  function updateWordVisuals(wIdx) {
+    const wordEl = el.wordsContainer.children[wIdx];
+    if (!wordEl) return;
+
+    const target = state.words[wIdx];
+    const typed = state.typedWords[wIdx] || "";
+
+    wordEl.querySelectorAll(".letter.extra").forEach((node) => node.remove());
+
+    const baseLetters = wordEl.querySelectorAll(".letter");
+    for (let i = 0; i < target.length; i++) {
+      const span = baseLetters[i];
+      span.classList.remove("correct", "incorrect");
+      if (i < typed.length) {
+        span.classList.add(typed[i] === target[i] ? "correct" : "incorrect");
+      }
+    }
+
+    if (typed.length > target.length) {
+      for (let i = target.length; i < typed.length; i++) {
+        const extraSpan = document.createElement("span");
+        extraSpan.className = "letter extra incorrect";
+        extraSpan.textContent = typed[i];
+        wordEl.appendChild(extraSpan);
+      }
+    }
+
+    wordEl.classList.toggle("active", wIdx === state.wordIndex);
+    wordEl.classList.toggle(
+      "word-error",
+      wIdx < state.wordIndex && typed !== target
+    );
+  }
+
+  function positionCaret() {
+    if (state.finished) return;
+    const wordEl = el.wordsContainer.children[state.wordIndex];
+    if (!wordEl) return;
+
+    const typed = state.typedWords[state.wordIndex] || "";
+    const letters = wordEl.querySelectorAll(".letter");
+    const boxRect = el.typingBox.getBoundingClientRect();
+
+    let targetRect;
+    let placeAtEnd = false;
+
+    if (typed.length < letters.length) {
+      targetRect = letters[typed.length].getBoundingClientRect();
+    } else if (letters.length > 0) {
+      targetRect = letters[letters.length - 1].getBoundingClientRect();
+      placeAtEnd = true;
+    } else {
+      targetRect = wordEl.getBoundingClientRect();
+    }
+
+    const left = (placeAtEnd ? targetRect.right : targetRect.left) - boxRect.left;
+    const top = targetRect.top - boxRect.top;
+
+    el.caret.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    el.caret.style.height = `${Math.round(targetRect.height || 28)}px`;
+    if (state.caretStyle === "block" || state.caretStyle === "underline") {
+      el.caret.style.width = `${Math.round(targetRect.width || 15)}px`;
+    } else {
+      el.caret.style.width = "";
+    }
+
+    const wordTopRelative = wordEl.offsetTop - el.wordsContainer.scrollTop;
+    const lineHeight = wordEl.offsetHeight || 38;
+    if (wordTopRelative > lineHeight * 2) {
+      el.wordsContainer.scrollTop += lineHeight;
+      requestAnimationFrame(positionCaret);
+    }
+  }
+
+  // --- Metrics, Telemetry & Sparkline ---
+  function computeCharStats() {
+    let correctChars = 0;
+    let incorrectChars = 0;
+    let extraChars = 0;
+    let missedChars = 0;
+
+    const lastIndex = state.finished
+      ? Math.min(state.wordIndex, state.words.length - 1)
+      : state.wordIndex;
+
+    for (let i = 0; i <= lastIndex; i++) {
+      const target = state.words[i];
+      const typed = state.typedWords[i] || "";
+      if (!target) continue;
+
+      const minLen = Math.min(target.length, typed.length);
+      for (let j = 0; j < minLen; j++) {
+        if (typed[j] === target[j]) {
+          correctChars++;
+        } else {
+          incorrectChars++;
+        }
+      }
+
+      if (typed.length > target.length) {
+        extraChars += typed.length - target.length;
+      } else if (i < state.wordIndex && typed.length < target.length) {
+        missedChars += target.length - typed.length;
+      }
+
+      if (i < state.wordIndex) {
+        correctChars++;
+      }
+    }
+
+    return { correctChars, incorrectChars, extraChars, missedChars };
+  }
+
+  function calculateMetrics() {
+    const elapsedMin = state.startTime
+      ? Math.max((Date.now() - state.startTime) / 60000, 1 / 60)
+      : 1 / 60;
+    const stats = computeCharStats();
+    const wpm = Math.round((stats.correctChars / 5) / elapsedMin);
+    const totalTyped =
+      stats.correctChars + stats.incorrectChars + stats.extraChars;
+    const rawWpm = Math.round((totalTyped / 5) / elapsedMin);
+    const accuracy =
+      state.totalKeystrokes > 0
+        ? Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100)
+        : 100;
+
+    return { wpm, rawWpm, accuracy, ...stats };
+  }
+
+  function getSpeedRank(wpm) {
+    if (wpm >= 110) return "Supersonic Bolt";
+    if (wpm >= 80) return "Apex Raptor";
+    if (wpm >= 55) return "Velocity Sprinter";
+    if (wpm >= 35) return "Swift Runner";
+    return "Hatchling";
+  }
+
+  function updateWeakKeysUI() {
+    const entries = Object.entries(state.missedKeys)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4);
+
+    if (!entries.length) {
+      el.weakKeysList.innerHTML = `<span class="empty-note">Clean run — no misses yet</span>`;
+      return;
+    }
+
+    el.weakKeysList.innerHTML = entries
+      .map(
+        ([ch, count]) =>
+          `<span class="weak-key-chip">${ch === " " ? "SPC" : ch.toUpperCase()} <span>&times;${count}</span></span>`
+      )
+      .join("");
+  }
+
+  function drawSparkline() {
+    const canvas = el.liveSparkline;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.clientWidth || 220;
+    const height = 84;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--accent").trim() || "#38bdf8";
+    const border = styles.getPropertyValue("--border").trim() || "rgba(255,255,255,0.08)";
+
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, height - 10);
+    ctx.lineTo(width, height - 10);
+    ctx.stroke();
+
+    const points = state.wpmTimeline;
+    if (!points.length) return;
+
+    const maxWpm = Math.max(40, ...points.map((p) => p.wpm)) + 10;
+    const coords = points.map((pt, idx) => ({
+      x: points.length === 1 ? width / 2 : (idx / (points.length - 1)) * (width - 8) + 4,
+      y: height - 12 - (pt.wpm / maxWpm) * (height - 22),
+    }));
+
+    if (coords.length > 1) {
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, `${accent}36`);
+      grad.addColorStop(1, `${accent}00`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, height - 10);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, height - 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    coords.forEach((c, idx) => {
+      if (idx === 0) ctx.moveTo(c.x, c.y);
+      else ctx.lineTo(c.x, c.y);
+    });
+    ctx.stroke();
+  }
+
+  function updateLiveHUD() {
+    const metrics = calculateMetrics();
+    el.liveWpm.textContent = String(metrics.wpm);
+    el.liveAcc.textContent = `${metrics.accuracy}%`;
+    el.telCorrect.textContent = String(metrics.correctChars);
+    el.telErrors.textContent = String(metrics.incorrectChars + metrics.extraChars);
+    el.telWords.textContent = String(state.wordIndex);
+
+    if (state.mode === "time") {
+      el.hudCounter.textContent = String(state.timeLeft);
+      el.hudUnit.textContent = "sec";
+      const pct = ((state.modeValue - state.timeLeft) / state.modeValue) * 100;
+      el.progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    } else {
+      el.hudCounter.textContent = `${state.wordIndex}/${state.words.length}`;
+      el.hudUnit.textContent = "words";
+      const pct = state.words.length ? (state.wordIndex / state.words.length) * 100 : 0;
+      el.progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }
+  }
+
+  function updateProfilePanel() {
+    const pbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
+    const runs = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0");
+    const modeKey = `${state.mode}-${state.modeValue}`;
+    const modeBest = pbs[modeKey];
+    const values = Object.values(pbs);
+    const allBest = values.length ? Math.max(...values) : null;
+
+    el.sideModePb.textContent = modeBest !== undefined ? `${modeBest} wpm` : "—";
+    el.sideAllPb.textContent = allBest !== null ? `${allBest} wpm` : "—";
+    el.sideRuns.textContent = String(runs);
+    el.sideRank.textContent = allBest !== null ? getSpeedRank(allBest) : "Hatchling";
+    el.pbFooter.textContent = allBest !== null ? `Best WPM: ${allBest}` : "Best WPM: —";
+  }
+
+  function startTest() {
+    if (state.started) return;
+    state.started = true;
+    state.startTime = Date.now();
+    state.elapsedSeconds = 0;
+    state.wpmTimeline = [];
+    document.body.classList.add("is-typing");
+
+    if (state.mode === "time") {
+      state.timeLeft = state.modeValue;
+      state.timerId = setInterval(() => {
+        state.timeLeft--;
+        updateLiveHUD();
+        if (state.timeLeft <= 0) {
+          finishTest();
+        }
+      }, 1000);
+    }
+
+    state.sampleTimerId = setInterval(() => {
+      state.elapsedSeconds++;
+      const metrics = calculateMetrics();
+      state.wpmTimeline.push({ sec: state.elapsedSeconds, wpm: metrics.wpm });
+      updateLiveHUD();
+      drawSparkline();
+    }, 1000);
+  }
+
+  async function finishTest() {
+    if (state.finished) return;
+    state.finished = true;
+    clearInterval(state.timerId);
+    clearInterval(state.sampleTimerId);
+    document.body.classList.remove("is-typing");
+    el.progressFill.style.width = "100%";
+
+    const durationSeconds = state.startTime
+      ? Math.max((Date.now() - state.startTime) / 1000, 1)
+      : 1;
+    const metrics = calculateMetrics();
+    if (
+      state.wpmTimeline.length === 0 ||
+      state.wpmTimeline[state.wpmTimeline.length - 1].sec < Math.round(durationSeconds)
+    ) {
+      state.wpmTimeline.push({
+        sec: Math.max(1, Math.round(durationSeconds)),
+        wpm: metrics.wpm,
+      });
+    }
+
+    const modeKey = `${state.mode}-${state.modeValue}`;
+    const pbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
+    const prevPb = pbs[modeKey] || 0;
+    const isNewPb = metrics.wpm > prevPb;
+    if (isNewPb) {
+      pbs[modeKey] = metrics.wpm;
+      localStorage.setItem(STORAGE_KEYS.pbs, JSON.stringify(pbs));
+    }
+
+    const runs = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0") + 1;
+    localStorage.setItem(STORAGE_KEYS.runs, String(runs));
+
+    el.resWpm.textContent = String(metrics.wpm);
+    el.resAcc.textContent = `${metrics.accuracy}%`;
+    el.resRaw.textContent = String(metrics.rawWpm);
+    el.resChars.textContent = `${metrics.correctChars} / ${metrics.incorrectChars} / ${metrics.extraChars} / ${metrics.missedChars}`;
+    el.resPb.textContent = `${Math.max(prevPb, metrics.wpm)} wpm`;
+    el.resTime.textContent = `${Math.round(durationSeconds)}s`;
+    el.rankBadge.textContent = getSpeedRank(metrics.wpm);
+    el.resultsModeLabel.textContent =
+      state.mode === "quote" ? "quote" : `${state.mode} ${state.modeValue}`;
+    el.quoteSource.textContent = state.quoteSource ? `— ${state.quoteSource}` : "";
+    el.pbBadge.classList.toggle("hidden", !isNewPb);
+
+    el.typingView.classList.add("hidden");
+    el.resultsView.classList.remove("hidden");
+
+    updateProfilePanel();
+    drawSparkline();
+    drawWpmChart();
+
+    try {
+      await fetch("/api/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wpm: metrics.wpm,
+          raw_wpm: metrics.rawWpm,
+          accuracy: metrics.accuracy,
+          mode: state.mode,
+          mode_value: state.modeValue,
+          duration_seconds: Number(durationSeconds.toFixed(2)),
+          correct_chars: metrics.correctChars,
+          incorrect_chars: metrics.incorrectChars,
+          extra_chars: metrics.extraChars,
+          missed_chars: metrics.missedChars,
+        }),
+      });
+    } catch {
+      // Offline or rate-limited fallback silently ignored
+    }
+  }
+
+  function drawWpmChart() {
+    const canvas = el.wpmChart;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.clientWidth || 560;
+    const height = 210;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const points = state.wpmTimeline;
+    if (!points.length) return;
+
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--accent").trim() || "#38bdf8";
+    const muted = styles.getPropertyValue("--muted").trim() || "#555e70";
+    const border = styles.getPropertyValue("--border").trim() || "rgba(255,255,255,0.08)";
+
+    const pad = { top: 18, right: 18, bottom: 26, left: 38 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+
+    const maxWpm = Math.max(40, ...points.map((p) => p.wpm)) + 10;
+
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.font = "11px JetBrains Mono, monospace";
+    ctx.fillStyle = muted;
+
+    for (let i = 0; i <= 3; i++) {
+      const y = pad.top + (plotH * i) / 3;
+      const val = Math.round(maxWpm - (maxWpm * i) / 3);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(width - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(String(val), 6, y + 4);
+    }
+
+    const coords = points.map((pt, idx) => ({
+      x:
+        points.length === 1
+          ? pad.left + plotW / 2
+          : pad.left + (idx / (points.length - 1)) * plotW,
+      y: pad.top + plotH - (pt.wpm / maxWpm) * plotH,
+    }));
+
+    if (coords.length > 1) {
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, `${accent}36`);
+      grad.addColorStop(1, `${accent}00`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, pad.top + plotH);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, pad.top + plotH);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    coords.forEach((c, idx) => {
+      if (idx === 0) ctx.moveTo(c.x, c.y);
+      else ctx.lineTo(c.x, c.y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    coords.forEach((c) => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // --- Keystroke Handling ---
+  function handleKeyDown(e) {
+    if (e.getModifierState) {
+      el.capsWarning.classList.toggle("hidden", !e.getModifierState("CapsLock"));
+    }
+
+    if (e.key === "Tab") {
+      e.preventDefault();
+      state.tabPressed = true;
+      return;
+    }
+    if (e.key === "Enter" && state.tabPressed) {
+      e.preventDefault();
+      state.tabPressed = false;
+      resetTest();
+      return;
+    }
+    state.tabPressed = false;
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      resetTest();
+      return;
+    }
+
+    if (state.finished) return;
+    if (["SELECT", "INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+      return;
+    }
+
+    if (e.altKey || e.metaKey) return;
+    if (e.ctrlKey && e.key !== "Backspace") return;
+
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      if (state.confidenceMode) return;
+
+      const prevIndex = state.wordIndex;
+      const currentTyped = state.typedWords[state.wordIndex] || "";
+      if (e.ctrlKey) {
+        if (currentTyped.length > 0) {
+          state.typedWords[state.wordIndex] = "";
+        } else if (state.wordIndex > 0) {
+          state.wordIndex--;
+          state.typedWords[state.wordIndex] = "";
+        }
+      } else if (currentTyped.length > 0) {
+        state.typedWords[state.wordIndex] = currentTyped.slice(0, -1);
+      } else if (state.wordIndex > 0) {
+        state.wordIndex--;
+      }
+
+      if (prevIndex !== state.wordIndex) {
+        updateWordVisuals(prevIndex);
+      }
+      updateWordVisuals(state.wordIndex);
+      positionCaret();
+      updateLiveHUD();
+      return;
+    }
+
+    if (e.key === " ") {
+      e.preventDefault();
+      const currentTyped = state.typedWords[state.wordIndex] || "";
+      if (!currentTyped.length) return;
+
+      if (!state.started) startTest();
+
+      const target = state.words[state.wordIndex];
+      const wordOk = currentTyped === target;
+      state.totalKeystrokes++;
+      if (wordOk) {
+        state.correctKeystrokes++;
+      }
+
+      flashVirtualKey(" ", wordOk);
+      const completedIdx = state.wordIndex;
+      state.wordIndex++;
+      updateWordVisuals(completedIdx);
+
+      if (state.wordIndex >= state.words.length) {
+        finishTest();
+        return;
+      }
+
+      updateWordVisuals(state.wordIndex);
+      positionCaret();
+      updateLiveHUD();
+      return;
+    }
+
+    if (e.key.length === 1) {
+      e.preventDefault();
+      if (!state.started) startTest();
+
+      const target = state.words[state.wordIndex];
+      const currentTyped = state.typedWords[state.wordIndex] || "";
+
+      if (currentTyped.length >= target.length + 12) return;
+
+      const nextTyped = currentTyped + e.key;
+      state.typedWords[state.wordIndex] = nextTyped;
+
+      const charIdx = nextTyped.length - 1;
+      const expectedChar = charIdx < target.length ? target[charIdx] : null;
+      const isCorrect = expectedChar !== null && e.key === expectedChar;
+
+      state.totalKeystrokes++;
+      if (isCorrect) {
+        state.correctKeystrokes++;
+      } else {
+        const keyLabel = expectedChar || e.key;
+        state.missedKeys[keyLabel] = (state.missedKeys[keyLabel] || 0) + 1;
+        updateWeakKeysUI();
+      }
+
+      flashVirtualKey(e.key, isCorrect);
+      updateWordVisuals(state.wordIndex);
+      positionCaret();
+      updateLiveHUD();
+
+      if (
+        (state.mode === "words" || state.mode === "quote") &&
+        state.wordIndex === state.words.length - 1 &&
+        nextTyped === target
+      ) {
+        finishTest();
+      }
+    }
+  }
+
+  // --- Reset & Mode Controls ---
+  async function resetTest() {
+    clearInterval(state.timerId);
+    clearInterval(state.sampleTimerId);
+
+    state.started = false;
+    state.finished = false;
+    state.startTime = null;
+    state.wordIndex = 0;
+    state.totalKeystrokes = 0;
+    state.correctKeystrokes = 0;
+    state.wpmTimeline = [];
+    state.missedKeys = {};
+    state.timeLeft = state.modeValue;
+
+    document.body.classList.remove("is-typing");
+    el.resultsView.classList.add("hidden");
+    el.typingView.classList.remove("hidden");
+
+    el.liveWpm.textContent = "0";
+    el.liveAcc.textContent = "100%";
+    el.progressFill.style.width = "0%";
+    updateWeakKeysUI();
+    drawSparkline();
+    updateProfilePanel();
+
+    await loadWords();
+    updateLiveHUD();
+    el.typingBox.focus();
+  }
+
+  function renderModeValues() {
+    const values = MODE_VALUES[state.mode];
+    if (state.mode === "quote") {
+      el.modeValuesGroup.innerHTML = `<span class="mode-tag">random quote</span>`;
+      state.modeValue = 1;
+      return;
+    }
+
+    if (!values.includes(state.modeValue)) {
+      state.modeValue = values[0];
+    }
+
+    el.modeValuesGroup.innerHTML = values
+      .map(
+        (v) =>
+          `<button class="mode-btn ${v === state.modeValue ? "active" : ""}" type="button" data-value="${v}">${v}</button>`
+      )
+      .join("");
+  }
+
+  // --- Event Listeners ---
+  document.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("resize", () => {
+    requestAnimationFrame(positionCaret);
+    drawSparkline();
+  });
+
+  el.typingBox.addEventListener("focus", () => {
+    el.focusOverlay.classList.add("hidden");
+    el.caret.classList.remove("paused");
+  });
+
+  el.typingBox.addEventListener("blur", () => {
+    if (!state.finished) {
+      el.caret.classList.add("paused");
+    }
+  });
+
+  el.testModeGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-mode]");
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    el.testModeGroup
+      .querySelectorAll(".mode-btn")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    renderModeValues();
+    resetTest();
+  });
+
+  el.modeValuesGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-value]");
+    if (!btn) return;
+    state.modeValue = Number(btn.dataset.value);
+    el.modeValuesGroup
+      .querySelectorAll(".mode-btn")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    resetTest();
+  });
+
+  el.modifierToggles.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-modifier]");
+    if (!btn) return;
+    const mod = btn.dataset.modifier;
+    state[mod] = !state[mod];
+    btn.classList.toggle("active", state[mod]);
+    resetTest();
+  });
+
+  el.keyboardToggle.addEventListener("click", () => {
+    state.showKeyboard = !state.showKeyboard;
+    localStorage.setItem(STORAGE_KEYS.keyboard, String(state.showKeyboard));
+    updateKeyboardUI();
+    el.typingBox.focus();
+  });
+
+  el.confidenceToggle.addEventListener("click", () => {
+    state.confidenceMode = !state.confidenceMode;
+    localStorage.setItem(STORAGE_KEYS.confidence, String(state.confidenceMode));
+    updateConfidenceUI();
+    el.typingBox.focus();
+  });
+
+  el.caretStyleSelect.addEventListener("change", (e) => {
+    state.caretStyle = e.target.value;
+    localStorage.setItem(STORAGE_KEYS.caretStyle, state.caretStyle);
+    el.caret.setAttribute("data-style", state.caretStyle);
+    positionCaret();
+    el.typingBox.focus();
+  });
+
+  el.themeSwatches.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-theme-option]");
+    if (!btn) return;
+    const chosen = btn.dataset.themeOption;
+    localStorage.setItem(STORAGE_KEYS.theme, chosen);
+    applyTheme(chosen, true);
+    el.typingBox.focus();
+  });
+
+  el.restartBtn.addEventListener("click", resetTest);
+  el.brandReset.addEventListener("click", resetTest);
+  el.nextTestBtn.addEventListener("click", resetTest);
+
+  // Boot
+  loadPreferences();
+  renderModeValues();
+  resetTest();
+})();

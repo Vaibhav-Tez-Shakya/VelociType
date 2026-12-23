@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="vt-grad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0b0e14" />
+  <!-- Sleek Velociraptor Head + Swept Crest -->
+  <path
+    d="M14 23L27 11L43 9L57 17L47 23H35L41 28L31 32L25 27L16 32L14 23Z"
+    fill="url(#vt-grad)"
+  />
+  <!-- Lower Jaw & Razor Bolt Fang -->
+  <path
+    d="M34 26H52L44 33H36L28 57L33 38H23L34 26Z"
+    fill="url(#vt-grad)"
+    fill-opacity="0.88"
+  />
+  <!-- Fierce Angular Eye Slit -->
+  <path d="M36 14.5L43 16L38.5 18.5L36 14.5Z" fill="#0b0e14" />
+  <!-- Speed Slash Accent -->
+  <path d="M10 38L24 34L17 42L10 38Z" fill="#7dd3fc" fill-opacity="0.65" />
+</svg>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VelociType — Apex Typing Speed Test</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Unified Top Navigation Bar -->
+    <header class="topbar">
+      <button class="brand" id="brand-reset" type="button" title="VelociType — Restart test">
+        <div class="brand-badge">
+          <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <!-- Sleek Velociraptor Head + Swept Crest -->
+            <path d="M14 23L27 11L43 9L57 17L47 23H35L41 28L31 32L25 27L16 32L14 23Z" fill="currentColor" />
+            <!-- Lower Jaw & Razor Bolt Tail -->
+            <path d="M34 26H52L44 33H36L28 57L33 38H23L34 26Z" fill="currentColor" fill-opacity="0.82" />
+            <!-- Fierce Angular Eye Slit -->
+            <path d="M36 14.5L43 16L38.5 18.5L36 14.5Z" fill="var(--bg)" />
+            <!-- Speed Slash Accent -->
+            <path d="M10 38L24 34L17 42L10 38Z" fill="currentColor" fill-opacity="0.55" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">VelociType</span>
+          <span class="brand-kicker">apex typing arena</span>
+        </div>
+      </button>
+
+      <!-- Centered Mode Configuration Bar -->
+      <nav class="mode-bar" id="mode-bar" aria-label="Test configuration">
+        <div class="mode-group" id="modifier-toggles">
+          <button class="mode-btn" type="button" data-modifier="punctuation">@ punct</button>
+          <button class="mode-btn" type="button" data-modifier="numbers"># nums</button>
+        </div>
+
+        <span class="mode-divider" aria-hidden="true"></span>
+
+        <div class="mode-group" id="test-mode-group">
+          <button class="mode-btn active" type="button" data-mode="time">time</button>
+          <button class="mode-btn" type="button" data-mode="words">words</button>
+          <button class="mode-btn" type="button" data-mode="quote">quote</button>
+        </div>
+
+        <span class="mode-divider" aria-hidden="true"></span>
+
+        <div class="mode-group" id="mode-values-group">
+          <button class="mode-btn active" type="button" data-value="15">15</button>
+          <button class="mode-btn" type="button" data-value="30">30</button>
+          <button class="mode-btn" type="button" data-value="60">60</button>
+        </div>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="topbar-actions">
+        <button id="keyboard-toggle" class="control-pill active" type="button" title="Toggle live on-screen keyboard">
+          <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+          </svg>
+          <span>Keys</span>
+        </button>
+
+        <button id="confidence-toggle" class="control-pill" type="button" title="Confidence Mode (disable Backspace)">
+          <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+            <line x1="12" y1="2" x2="12" y2="5" />
+          </svg>
+          <span>Confidence</span>
+          <span id="confidence-state" class="pill-badge">OFF</span>
+        </button>
+
+        <label class="control-pill select-wrap" title="Caret Style">
+          <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="4" x2="12" y2="20" />
+            <line x1="9" y1="4" x2="15" y2="4" />
+            <line x1="9" y1="20" x2="15" y2="20" />
+          </svg>
+          <select id="caret-style-select" aria-label="Caret style">
+            <option value="line">Line |</option>
+            <option value="block">Block █</option>
+            <option value="underline">Underline _</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <!-- 3-Column Widescreen Dashboard Grid -->
+    <div class="dashboard-grid">
+      <!-- Left Rail: Rank, Personal Best & Theme Swatches -->
+      <aside class="side-panel left-panel" aria-label="Profile and themes">
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">Apex Profile</span>
+            <span id="side-rank" class="rank-pill">Hatchling</span>
+          </div>
+
+          <div class="profile-stats">
+            <div class="mini-stat">
+              <span class="mini-label">mode best</span>
+              <strong class="mini-value accent" id="side-mode-pb">—</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">all-time best</span>
+              <strong class="mini-value" id="side-all-pb">—</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">tests finished</span>
+              <strong class="mini-value" id="side-runs">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">Color Themes</span>
+          </div>
+          <div class="theme-swatches" id="theme-swatches" role="group" aria-label="Color themes">
+            <button class="swatch-btn active" type="button" data-theme-option="midnight">
+              <span class="swatch-dot" style="background:#38bdf8"></span>
+              <span>Midnight</span>
+            </button>
+            <button class="swatch-btn" type="button" data-theme-option="serika">
+              <span class="swatch-dot" style="background:#e2b714"></span>
+              <span>Serika Dark</span>
+            </button>
+            <button class="swatch-btn" type="button" data-theme-option="nord">
+              <span class="swatch-dot" style="background:#88c0d0"></span>
+              <span>Nord Frost</span>
+            </button>
+            <button class="swatch-btn" type="button" data-theme-option="matcha">
+              <span class="swatch-dot" style="background:#6ee7b7"></span>
+              <span>Matcha</span>
+            </button>
+            <button class="swatch-btn" type="button" data-theme-option="paper">
+              <span class="swatch-dot" style="background:#d97706"></span>
+              <span>Paper Light</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Stage: Typing Arena & Results -->
+      <main class="stage">
+        <!-- Active Typing View -->
+        <section id="typing-view" class="typing-view">
+          <div class="arena-card">
+            <div class="progress-track" aria-hidden="true">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+
+            <div class="hud-row">
+              <div class="hud-counter-wrap">
+                <span class="hud-counter" id="hud-counter">15</span>
+                <span class="hud-unit" id="hud-unit">sec</span>
+              </div>
+
+              <div class="hud-live-stats">
+                <div class="hud-chip">
+                  <span class="hud-chip-label">WPM</span>
+                  <strong id="live-wpm">0</strong>
+                </div>
+                <div class="hud-chip">
+                  <span class="hud-chip-label">ACC</span>
+                  <strong id="live-acc">100%</strong>
+                </div>
+              </div>
+            </div>
+
+            <div id="capslock-warning" class="capslock-warning hidden" role="status">
+              Caps Lock is ON
+            </div>
+
+            <div id="typing-box" class="typing-box" tabindex="0" aria-label="Typing test area. Click or start typing.">
+              <div id="caret" class="caret" data-style="line"></div>
+              <div id="words-container" class="words-container"></div>
+              <div id="focus-overlay" class="focus-overlay hidden">
+                Click here or press any key to focus
+              </div>
+            </div>
+
+            <div class="arena-footer">
+              <button id="restart-btn" class="restart-btn" type="button" title="Restart test (Tab + Enter)">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                <span>Restart</span>
+              </button>
+              <span class="shortcut-hint"><kbd>Tab</kbd> + <kbd>Enter</kbd> restart &bull; <kbd>Esc</kbd> reset</span>
+            </div>
+          </div>
+
+          <!-- Live Reactive Mini-Keyboard -->
+          <div id="virtual-keyboard" class="virtual-keyboard" aria-hidden="true">
+            <div class="kb-row">
+              <span class="kb-key" data-key="q">Q</span>
+              <span class="kb-key" data-key="w">W</span>
+              <span class="kb-key" data-key="e">E</span>
+              <span class="kb-key" data-key="r">R</span>
+              <span class="kb-key" data-key="t">T</span>
+              <span class="kb-key" data-key="y">Y</span>
+              <span class="kb-key" data-key="u">U</span>
+              <span class="kb-key" data-key="i">I</span>
+              <span class="kb-key" data-key="o">O</span>
+              <span class="kb-key" data-key="p">P</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key" data-key="a">A</span>
+              <span class="kb-key" data-key="s">S</span>
+              <span class="kb-key" data-key="d">D</span>
+              <span class="kb-key" data-key="f">F</span>
+              <span class="kb-key" data-key="g">G</span>
+              <span class="kb-key" data-key="h">H</span>
+              <span class="kb-key" data-key="j">J</span>
+              <span class="kb-key" data-key="k">K</span>
+              <span class="kb-key" data-key="l">L</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key" data-key="z">Z</span>
+              <span class="kb-key" data-key="x">X</span>
+              <span class="kb-key" data-key="c">C</span>
+              <span class="kb-key" data-key="v">V</span>
+              <span class="kb-key" data-key="b">B</span>
+              <span class="kb-key" data-key="n">N</span>
+              <span class="kb-key" data-key="m">M</span>
+              <span class="kb-key kb-space" data-key=" ">SPACE</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Results View -->
+        <section id="results-view" class="results-view hidden" aria-live="polite">
+          <div class="results-top">
+            <div class="results-hero-col">
+              <div class="results-meta">
+                <span class="results-kicker" id="results-mode-label">time 15</span>
+                <span id="rank-badge" class="rank-badge">Apex Raptor</span>
+                <span id="pb-badge" class="pb-badge hidden">New Personal Best</span>
+              </div>
+
+              <div class="hero-metrics">
+                <div class="hero-stat">
+                  <span class="stat-label">wpm</span>
+                  <span class="stat-value" id="res-wpm">0</span>
+                </div>
+                <div class="hero-stat">
+                  <span class="stat-label">accuracy</span>
+                  <span class="stat-value" id="res-acc">100%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-header">
+                <span>WPM Progression</span>
+                <span id="quote-source" class="quote-source"></span>
+              </div>
+              <canvas id="wpm-chart" width="800" height="220"></canvas>
+            </div>
+          </div>
+
+          <div class="results-subgrid">
+            <div class="stat-card">
+              <span class="stat-label">raw wpm</span>
+              <span class="stat-value-sm" id="res-raw">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">characters</span>
+              <span class="stat-value-sm" id="res-chars">0 / 0 / 0 / 0</span>
+              <span class="stat-sub">correct / wrong / extra / missed</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">personal best</span>
+              <span class="stat-value-sm" id="res-pb">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">time</span>
+              <span class="stat-value-sm" id="res-time">0s</span>
+            </div>
+          </div>
+
+          <div class="results-actions">
+            <button id="next-test-btn" class="primary-btn" type="button">Next Test →</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Rail: Live Telemetry -->
+      <aside class="side-panel right-panel" aria-label="Live telemetry">
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">Live Pace</span>
+            <span class="panel-sub">wpm/s</span>
+          </div>
+          <canvas id="live-sparkline" width="220" height="84"></canvas>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">Problem Keys</span>
+            <span class="panel-sub">this run</span>
+          </div>
+          <div id="weak-keys-list" class="weak-keys-list">
+            <span class="empty-note">Clean run — no misses yet</span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <span class="panel-title">Telemetry</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="tel-item">
+              <span class="mini-label">correct</span>
+              <strong id="tel-correct">0</strong>
+            </div>
+            <div class="tel-item">
+              <span class="mini-label">errors</span>
+              <strong id="tel-errors" class="tel-err">0</strong>
+            </div>
+            <div class="tel-item">
+              <span class="mini-label">words</span>
+              <strong id="tel-words">0</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      <span>VelociType &bull; FastAPI</span>
+      <span id="pb-footer">Best WPM: —</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
