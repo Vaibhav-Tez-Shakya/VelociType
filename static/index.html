@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -39,34 +39,6 @@
         </svg>
         <span class="brand-name">Veloci<span class="brand-accent">Type</span></span>
       </button>
-
-      <!-- Segmented Mode Bar -->
-      <nav class="mode-bar" id="mode-bar" aria-label="Test configuration">
-        <div class="mode-group" id="modifier-toggles">
-          <button class="mode-btn" type="button" data-modifier="punctuation">@ punct</button>
-          <button class="mode-btn" type="button" data-modifier="numbers"># nums</button>
-        </div>
-
-        <span class="mode-divider" aria-hidden="true"></span>
-
-        <div class="mode-group sliding-group" id="test-mode-group">
-          <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
-          <button class="mode-btn active" type="button" data-mode="time">time</button>
-          <button class="mode-btn" type="button" data-mode="words">words</button>
-          <button class="mode-btn" type="button" data-mode="quote">quote</button>
-          <button class="mode-btn" type="button" data-mode="code">code</button>
-          <button class="mode-btn" type="button" data-mode="daily">daily</button>
-          <button class="mode-btn" type="button" data-mode="custom">custom</button>
-        </div>
-
-        <span class="mode-divider" aria-hidden="true"></span>
-
-        <div class="mode-group" id="mode-values-group">
-          <button class="mode-btn active" type="button" data-value="15">15</button>
-          <button class="mode-btn" type="button" data-value="30">30</button>
-          <button class="mode-btn" type="button" data-value="60">60</button>
-        </div>
-      </nav>
 
       <!-- Right Hardware Control Dock -->
       <div class="topbar-actions control-dock">
@@ -146,6 +118,34 @@
         </label>
       </div>
     </header>
+
+    <!-- Centered Mode Configuration Bar -->
+    <nav class="mode-bar" id="mode-bar" aria-label="Test configuration">
+      <div class="mode-group" id="modifier-toggles">
+        <button class="mode-btn" type="button" data-modifier="punctuation">@ punct</button>
+        <button class="mode-btn" type="button" data-modifier="numbers"># nums</button>
+      </div>
+
+      <span class="mode-divider" aria-hidden="true"></span>
+
+      <div class="mode-group sliding-group" id="test-mode-group">
+        <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
+        <button class="mode-btn active" type="button" data-mode="time">time</button>
+        <button class="mode-btn" type="button" data-mode="words">words</button>
+        <button class="mode-btn" type="button" data-mode="quote">quote</button>
+        <button class="mode-btn" type="button" data-mode="code">code</button>
+        <button class="mode-btn" type="button" data-mode="daily">daily</button>
+        <button class="mode-btn" type="button" data-mode="custom">custom</button>
+      </div>
+
+      <span class="mode-divider" aria-hidden="true"></span>
+
+      <div class="mode-group" id="mode-values-group">
+        <button class="mode-btn active" type="button" data-value="15">15</button>
+        <button class="mode-btn" type="button" data-value="30">30</button>
+        <button class="mode-btn" type="button" data-value="60">60</button>
+      </div>
+    </nav>
 
     <!-- 3-Column Editorial Workspace -->
     <div class="dashboard-grid">
@@ -537,6 +537,6 @@
     </form>
   </div>
 
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

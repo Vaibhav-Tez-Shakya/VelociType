@@ -258,6 +258,7 @@ body.theme-switching .app-shell {
 
 /* Segmented Mode Bar (3D Hardware Console) */
 .mode-bar {
+  align-self: center;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -266,11 +267,11 @@ body.theme-switching .app-shell {
   background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
   border: 1px solid var(--border);
   border-radius: 13px;
-  padding: 4px 7px;
+  padding: 4px 10px;
   box-shadow: inset 0 1px 0 var(--key-highlight),
     0 3px 0 var(--key-skirt),
     0 8px 18px rgba(0, 0, 0, 0.18);
-  transition: background 0.35s ease, border-color 0.35s ease;
+  transition: background 0.35s ease, border-color 0.35s ease, opacity 0.25s ease;
 }
 
 .mode-group {
@@ -728,12 +729,14 @@ body.theme-switching .app-shell {
 
 /* Focus Dimming During Typing */
 body.is-typing .topbar,
+body.is-typing .mode-bar,
 body.is-typing .side-panel,
 body.is-typing .footer {
   opacity: 0.28;
 }
 
 body.is-typing .topbar:hover,
+body.is-typing .mode-bar:hover,
 body.is-typing .side-panel:hover {
   opacity: 1;
 }
