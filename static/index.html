@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -118,6 +118,16 @@
             <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
           </svg>
           <span>Rankings</span>
+        </button>
+
+        <span class="dock-sep" aria-hidden="true"></span>
+
+        <button id="auth-toggle-btn" class="dock-btn" type="button" title="Account Sign In / Profile">
+          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span id="auth-btn-label">Sign In</span>
         </button>
 
         <span class="dock-sep" aria-hidden="true"></span>
@@ -430,9 +440,15 @@
       <button id="drawer-close-btn" class="dock-btn" type="button" title="Close rankings">✕</button>
     </div>
 
-    <div class="drawer-player-bar">
-      <label class="player-label" for="player-name-input">Player</label>
-      <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name..." />
+    <div id="drawer-account-bar" class="drawer-account-bar hidden">
+      <span>Signed in as <strong id="drawer-username">@user</strong></span>
+      <button id="drawer-logout-btn" class="dock-btn" type="button">Sign Out</button>
+    </div>
+
+    <div id="drawer-guest-bar" class="drawer-player-bar">
+      <label class="player-label" for="player-name-input">Guest</label>
+      <input id="player-name-input" type="text" maxlength="24" placeholder="Guest name for friend rooms..." />
+      <button id="drawer-signin-btn" class="race-btn" type="button">Sign In</button>
     </div>
 
     <div class="drawer-tabs" role="tablist">
@@ -490,6 +506,37 @@
     </div>
   </aside>
 
-  <script src="/static/app.js?v=9"></script>
+  <!-- Account Sign In / Sign Up Modal -->
+  <div id="auth-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <div id="auth-modal" class="auth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="drawer-header">
+      <span id="auth-modal-title" class="drawer-title">Account</span>
+      <button id="auth-close-btn" class="dock-btn" type="button" title="Close">✕</button>
+    </div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="drawer-tab active" type="button" data-auth-tab="login">Sign In</button>
+      <button class="drawer-tab" type="button" data-auth-tab="register">Create Account</button>
+    </div>
+
+    <form id="auth-form" class="auth-form">
+      <div class="auth-field">
+        <label for="auth-username">Username</label>
+        <input id="auth-username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required autocomplete="username" placeholder="e.g. apex_raptor" />
+      </div>
+
+      <div class="auth-field">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" minlength="6" maxlength="72" required autocomplete="current-password" placeholder="At least 6 characters" />
+      </div>
+
+      <p id="auth-error" class="auth-error hidden" role="alert"></p>
+
+      <button id="auth-submit-btn" class="primary-btn" type="submit">Sign In</button>
+      <p class="auth-hint">Sign in to claim a unique handle on Global Rankings and sync Personal Bests across devices.</p>
+    </form>
+  </div>
+
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>

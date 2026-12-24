@@ -67,7 +67,9 @@
     missedKeys: {},
     keyStats: {},
     lastResult: null,
-    playerName: "Anonymous",
+    user: null,
+    authMode: "login",
+    playerName: "Guest",
     roomCode: null,
     customGhostWpm: 0,
     drawerOpen: false,
@@ -131,6 +133,21 @@
     copyRoomLinkBtn: document.getElementById("copy-room-link-btn"),
     leaveRoomBtn: document.getElementById("leave-room-btn"),
     roomLbList: document.getElementById("room-lb-list"),
+    authToggleBtn: document.getElementById("auth-toggle-btn"),
+    authBtnLabel: document.getElementById("auth-btn-label"),
+    drawerAccountBar: document.getElementById("drawer-account-bar"),
+    drawerUsername: document.getElementById("drawer-username"),
+    drawerLogoutBtn: document.getElementById("drawer-logout-btn"),
+    drawerGuestBar: document.getElementById("drawer-guest-bar"),
+    drawerSigninBtn: document.getElementById("drawer-signin-btn"),
+    authBackdrop: document.getElementById("auth-backdrop"),
+    authModal: document.getElementById("auth-modal"),
+    authCloseBtn: document.getElementById("auth-close-btn"),
+    authForm: document.getElementById("auth-form"),
+    authUsername: document.getElementById("auth-username"),
+    authPassword: document.getElementById("auth-password"),
+    authError: document.getElementById("auth-error"),
+    authSubmitBtn: document.getElementById("auth-submit-btn"),
     sideRank: document.getElementById("side-rank"),
     sideModePb: document.getElementById("side-mode-pb"),
     sideAllPb: document.getElementById("side-all-pb"),
@@ -187,7 +204,7 @@
     }
 
     const savedName = localStorage.getItem(STORAGE_KEYS.playerName) || "";
-    state.playerName = savedName || "Anonymous";
+    state.playerName = savedName || "Guest";
     el.playerNameInput.value = savedName;
 
     const urlRoom = new URLSearchParams(window.location.search).get("room");
@@ -197,6 +214,7 @@
     }
 
     updateProfilePanel();
+    syncAuthSession();
   }
 
   function applyTheme(themeName, redraw = true) {
@@ -1352,7 +1370,7 @@
         (row) => `
         <div class="lb-row ${row.is_me ? "is-me" : ""}">
           <span class="lb-rank">#${row.rank}</span>
-          <span class="lb-name">${escapeHtml(row.player_name)}</span>
+          <span class="lb-name">${escapeHtml(row.player_name)}${row.verified ? '<span class="verified-mark" title="Verified account">✓</span>' : ""}</span>
           <span class="lb-wpm">${row.wpm} wpm</span>
           <span class="lb-acc">${row.accuracy}%</span>
           <button class="race-btn" type="button" data-race-wpm="${row.wpm}">Race</button>
@@ -1372,6 +1390,9 @@
       const data = await res.json();
       if (data.my_rank) {
         el.myRankBanner.textContent = `Your rank: #${data.my_rank.rank} of ${data.total_players} (${data.my_rank.wpm} wpm)`;
+        el.myRankBanner.classList.remove("hidden");
+      } else if (!state.user) {
+        el.myRankBanner.textContent = "Sign in to post your scores to Global Rankings.";
         el.myRankBanner.classList.remove("hidden");
       } else {
         el.myRankBanner.classList.add("hidden");
@@ -1491,6 +1512,129 @@
     toggleRankingsDrawer(false);
     resetTest();
   }
+
+  // --- Account Auth & Cross-Device PB Sync ---
+  function applyAccountState(user, stats) {
+    state.user = user || null;
+    const isLoggedIn = Boolean(user);
+
+    el.authToggleBtn.classList.toggle("active", isLoggedIn);
+    el.authBtnLabel.textContent = isLoggedIn ? `@${user.username}` : "Sign In";
+    el.drawerAccountBar.classList.toggle("hidden", !isLoggedIn);
+    el.drawerGuestBar.classList.toggle("hidden", isLoggedIn);
+    if (isLoggedIn) {
+      el.drawerUsername.textContent = `@${user.username}`;
+    }
+
+    if (isLoggedIn && stats) {
+      const localPbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
+      const mergedPbs = { ...localPbs };
+      Object.entries(stats.pbs || {}).forEach(([k, v]) => {
+        mergedPbs[k] = Math.max(mergedPbs[k] || 0, v);
+      });
+      localStorage.setItem(STORAGE_KEYS.pbs, JSON.stringify(mergedPbs));
+
+      const localRuns = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0");
+      localStorage.setItem(STORAGE_KEYS.runs, String(Math.max(localRuns, stats.runs || 0)));
+      updateProfilePanel();
+    }
+  }
+
+  async function syncAuthSession() {
+    try {
+      const res = await fetch("/api/auth/me");
+      if (!res.ok) return;
+      const data = await res.json();
+      applyAccountState(data.user, data.stats);
+    } catch {
+      // Ignore transient network errors
+    }
+  }
+
+  function openAuthModal(mode = "login") {
+    switchAuthTab(mode);
+    el.authError.classList.add("hidden");
+    el.authBackdrop.classList.remove("hidden");
+    el.authModal.classList.remove("hidden");
+    el.authUsername.focus();
+  }
+
+  function closeAuthModal() {
+    el.authBackdrop.classList.add("hidden");
+    el.authModal.classList.add("hidden");
+    el.authError.classList.add("hidden");
+    el.typingBox.focus();
+  }
+
+  function switchAuthTab(mode) {
+    state.authMode = mode;
+    document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.authTab === mode);
+    });
+    el.authSubmitBtn.textContent = mode === "register" ? "Create Account" : "Sign In";
+    el.authPassword.setAttribute("autocomplete", mode === "register" ? "new-password" : "current-password");
+    el.authError.classList.add("hidden");
+  }
+
+  el.authToggleBtn.addEventListener("click", () => {
+    if (state.user) {
+      toggleRankingsDrawer(true);
+    } else {
+      openAuthModal("login");
+    }
+  });
+  el.drawerSigninBtn.addEventListener("click", () => openAuthModal("login"));
+  el.authCloseBtn.addEventListener("click", closeAuthModal);
+  el.authBackdrop.addEventListener("click", closeAuthModal);
+
+  document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+  });
+
+  el.authForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    el.authError.classList.add("hidden");
+    const username = el.authUsername.value.trim();
+    const password = el.authPassword.value;
+    const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        el.authError.textContent = data.detail || "Authentication failed.";
+        el.authError.classList.remove("hidden");
+        return;
+      }
+      el.authPassword.value = "";
+      applyAccountState(data.user, data.stats);
+      closeAuthModal();
+      if (state.drawerOpen) {
+        if (state.activeRankTab === "global") loadGlobalLeaderboard();
+        else if (state.roomCode) loadRoomLeaderboard();
+      }
+    } catch {
+      el.authError.textContent = "Network error. Please try again.";
+      el.authError.classList.remove("hidden");
+    }
+  });
+
+  el.drawerLogoutBtn.addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore
+    }
+    applyAccountState(null, null);
+    if (state.drawerOpen) {
+      if (state.activeRankTab === "global") loadGlobalLeaderboard();
+      else if (state.roomCode) loadRoomLeaderboard();
+    }
+  });
 
   el.rankingsToggleBtn.addEventListener("click", () => toggleRankingsDrawer());
   el.drawerCloseBtn.addEventListener("click", () => toggleRankingsDrawer(false));
