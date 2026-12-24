@@ -9,7 +9,7 @@ import secrets
 from typing import Literal
 
 from fastapi import FastAPI, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -131,6 +131,27 @@ async def list_results(request: Request, limit: int = Query(default=15, ge=1, le
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def serve_robots(request: Request) -> PlainTextResponse:
+    """Allow search engines to crawl VelociType and point to sitemap.xml."""
+    base_url = str(request.base_url).rstrip("/")
+    content = f"User-agent: *\nAllow: /\nSitemap: {base_url}/sitemap.xml\n"
+    return PlainTextResponse(content)
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def serve_sitemap(request: Request) -> Response:
+    """Serve a dynamic XML sitemap for search engine indexing."""
+    base_url = str(request.base_url).rstrip("/")
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <url>\n    <loc>{base_url}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n"
+        "</urlset>\n"
+    )
+    return Response(content=xml, media_type="application/xml")
 
 
 @app.get("/favicon.ico", include_in_schema=False)
