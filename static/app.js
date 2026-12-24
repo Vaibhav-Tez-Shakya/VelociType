@@ -128,7 +128,11 @@
 
   // --- Preferences ---
   function loadPreferences() {
-    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "midnight";
+    let savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "midnight";
+    if (savedTheme === "nord") {
+      savedTheme = "tokyo";
+      localStorage.setItem(STORAGE_KEYS.theme, savedTheme);
+    }
     applyTheme(savedTheme, false);
 
     const savedCaret = localStorage.getItem(STORAGE_KEYS.caretStyle) || "line";
