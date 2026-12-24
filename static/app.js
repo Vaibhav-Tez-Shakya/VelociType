@@ -12,6 +12,8 @@
     pbs: "velocitype_pbs",
     runs: "velocitype_runs",
     customText: "velocitype_custom_text",
+    playerName: "velocitype_player_name",
+    roomCode: "velocitype_room_code",
   };
 
   const MODE_VALUES = {
@@ -65,6 +67,12 @@
     missedKeys: {},
     keyStats: {},
     lastResult: null,
+    playerName: "Anonymous",
+    roomCode: null,
+    customGhostWpm: 0,
+    drawerOpen: false,
+    activeRankTab: "global",
+    roomPollId: null,
     tabPressed: false,
   };
 
@@ -102,6 +110,27 @@
     brandReset: document.getElementById("brand-reset"),
     nextTestBtn: document.getElementById("next-test-btn"),
     downloadScorecardBtn: document.getElementById("download-scorecard-btn"),
+    rankingsToggleBtn: document.getElementById("rankings-toggle-btn"),
+    drawerBackdrop: document.getElementById("drawer-backdrop"),
+    rankingsDrawer: document.getElementById("rankings-drawer"),
+    drawerCloseBtn: document.getElementById("drawer-close-btn"),
+    playerNameInput: document.getElementById("player-name-input"),
+    activeRoomPill: document.getElementById("active-room-pill"),
+    globalTabPanel: document.getElementById("global-tab-panel"),
+    friendsTabPanel: document.getElementById("friends-tab-panel"),
+    lbScopeSelect: document.getElementById("lb-scope-select"),
+    lbModeSelect: document.getElementById("lb-mode-select"),
+    lbRefreshBtn: document.getElementById("lb-refresh-btn"),
+    myRankBanner: document.getElementById("my-rank-banner"),
+    globalLbList: document.getElementById("global-lb-list"),
+    createRoomBtn: document.getElementById("create-room-btn"),
+    joinRoomInput: document.getElementById("join-room-input"),
+    joinRoomBtn: document.getElementById("join-room-btn"),
+    roomStatusBar: document.getElementById("room-status-bar"),
+    roomCodeDisplay: document.getElementById("room-code-display"),
+    copyRoomLinkBtn: document.getElementById("copy-room-link-btn"),
+    leaveRoomBtn: document.getElementById("leave-room-btn"),
+    roomLbList: document.getElementById("room-lb-list"),
     sideRank: document.getElementById("side-rank"),
     sideModePb: document.getElementById("side-mode-pb"),
     sideAllPb: document.getElementById("side-all-pb"),
@@ -155,6 +184,16 @@
     const savedCustom = localStorage.getItem(STORAGE_KEYS.customText);
     if (savedCustom) {
       el.customTextInput.value = savedCustom;
+    }
+
+    const savedName = localStorage.getItem(STORAGE_KEYS.playerName) || "";
+    state.playerName = savedName || "Anonymous";
+    el.playerNameInput.value = savedName;
+
+    const urlRoom = new URLSearchParams(window.location.search).get("room");
+    const savedRoom = urlRoom || localStorage.getItem(STORAGE_KEYS.roomCode);
+    if (savedRoom) {
+      joinRoomByCode(savedRoom, false);
     }
 
     updateProfilePanel();
@@ -420,6 +459,7 @@
 
   // --- 1v1 Ghost / Pace Racer ---
   function getGhostWpm() {
+    if (state.customGhostWpm > 0) return state.customGhostWpm;
     if (state.ghostSetting === "0") return 0;
     if (state.ghostSetting === "pb") {
       const pbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
@@ -763,6 +803,8 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          player_name: state.playerName || "Anonymous",
+          room_code: state.roomCode,
           wpm: metrics.wpm,
           raw_wpm: metrics.rawWpm,
           accuracy: metrics.accuracy,
@@ -775,6 +817,10 @@
           missed_chars: metrics.missedChars,
         }),
       });
+      if (state.drawerOpen) {
+        if (state.activeRankTab === "global") loadGlobalLeaderboard();
+        else if (state.roomCode) loadRoomLeaderboard();
+      }
     } catch {
       // Offline or rate-limited fallback silently ignored
     }
@@ -1283,6 +1329,229 @@
     updateModeIndicator();
     renderModeValues();
     resetTest(true);
+  });
+
+  // --- Rankings Drawer, Global Leaderboard & Friend Rooms ---
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[ch]));
+  }
+
+  function renderLeaderboardRows(container, entries, emptyMsg) {
+    if (!entries || !entries.length) {
+      container.innerHTML = `<p class="empty-note">${emptyMsg}</p>`;
+      return;
+    }
+    container.innerHTML = entries
+      .map(
+        (row) => `
+        <div class="lb-row ${row.is_me ? "is-me" : ""}">
+          <span class="lb-rank">#${row.rank}</span>
+          <span class="lb-name">${escapeHtml(row.player_name)}</span>
+          <span class="lb-wpm">${row.wpm} wpm</span>
+          <span class="lb-acc">${row.accuracy}%</span>
+          <button class="race-btn" type="button" data-race-wpm="${row.wpm}">Race</button>
+        </div>`
+      )
+      .join("");
+  }
+
+  async function loadGlobalLeaderboard() {
+    const scope = el.lbScopeSelect.value;
+    const [mode, val] = el.lbModeSelect.value.split(":");
+    try {
+      const res = await fetch(
+        `/api/leaderboard?mode=${encodeURIComponent(mode)}&mode_value=${encodeURIComponent(val)}&scope=${encodeURIComponent(scope)}`
+      );
+      if (!res.ok) throw new Error("Failed");
+      const data = await res.json();
+      if (data.my_rank) {
+        el.myRankBanner.textContent = `Your rank: #${data.my_rank.rank} of ${data.total_players} (${data.my_rank.wpm} wpm)`;
+        el.myRankBanner.classList.remove("hidden");
+      } else {
+        el.myRankBanner.classList.add("hidden");
+      }
+      renderLeaderboardRows(
+        el.globalLbList,
+        data.entries,
+        "No scores yet for this mode. Complete a test to claim #1!"
+      );
+    } catch {
+      el.globalLbList.innerHTML = `<p class="empty-note">Could not load leaderboard.</p>`;
+    }
+  }
+
+  async function loadRoomLeaderboard() {
+    if (!state.roomCode) return;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(state.roomCode)}`);
+      if (!res.ok) {
+        leaveRoom();
+        el.roomLbList.innerHTML = `<p class="empty-note">Room not found or expired.</p>`;
+        return;
+      }
+      const data = await res.json();
+      renderLeaderboardRows(
+        el.roomLbList,
+        data.entries,
+        "Room is ready! Finish a test to post the first score."
+      );
+    } catch {
+      el.roomLbList.innerHTML = `<p class="empty-note">Could not refresh room.</p>`;
+    }
+  }
+
+  function updateRoomUI() {
+    const inRoom = Boolean(state.roomCode);
+    el.roomStatusBar.classList.toggle("hidden", !inRoom);
+    el.activeRoomPill.classList.toggle("hidden", !inRoom);
+    if (inRoom) {
+      el.roomCodeDisplay.textContent = state.roomCode;
+      el.activeRoomPill.textContent = state.roomCode;
+    }
+  }
+
+  async function joinRoomByCode(code, openTab = true) {
+    const clean = (code || "").trim().toUpperCase();
+    if (!clean) return;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(clean)}`);
+      if (!res.ok) {
+        el.roomLbList.innerHTML = `<p class="empty-note">Room "${escapeHtml(clean)}" not found.</p>`;
+        return;
+      }
+      state.roomCode = clean;
+      localStorage.setItem(STORAGE_KEYS.roomCode, clean);
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", clean);
+      window.history.replaceState({}, "", url.toString());
+      updateRoomUI();
+      if (openTab) switchRankTab("friends");
+      loadRoomLeaderboard();
+    } catch {
+      el.roomLbList.innerHTML = `<p class="empty-note">Could not join room.</p>`;
+    }
+  }
+
+  function leaveRoom() {
+    state.roomCode = null;
+    localStorage.removeItem(STORAGE_KEYS.roomCode);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    window.history.replaceState({}, "", url.toString());
+    updateRoomUI();
+    el.roomLbList.innerHTML = `<p class="empty-note">Create a room or enter a friend's code to race together.</p>`;
+  }
+
+  function switchRankTab(tabName) {
+    state.activeRankTab = tabName;
+    document.querySelectorAll("[data-rank-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.rankTab === tabName);
+    });
+    el.globalTabPanel.classList.toggle("hidden", tabName !== "global");
+    el.friendsTabPanel.classList.toggle("hidden", tabName !== "friends");
+
+    clearInterval(state.roomPollId);
+    if (tabName === "global") {
+      loadGlobalLeaderboard();
+    } else if (state.roomCode && state.drawerOpen) {
+      loadRoomLeaderboard();
+      state.roomPollId = setInterval(loadRoomLeaderboard, 5000);
+    }
+  }
+
+  function toggleRankingsDrawer(forceOpen) {
+    const next = typeof forceOpen === "boolean" ? forceOpen : !state.drawerOpen;
+    state.drawerOpen = next;
+    el.rankingsDrawer.classList.toggle("open", next);
+    el.rankingsDrawer.setAttribute("aria-hidden", String(!next));
+    el.drawerBackdrop.classList.toggle("hidden", !next);
+    el.rankingsToggleBtn.classList.toggle("active", next);
+
+    if (next) {
+      switchRankTab(state.activeRankTab);
+    } else {
+      clearInterval(state.roomPollId);
+      el.typingBox.focus();
+    }
+  }
+
+  function handleRaceClick(e) {
+    const btn = e.target.closest("[data-race-wpm]");
+    if (!btn) return;
+    const targetWpm = Number(btn.dataset.raceWpm);
+    if (!targetWpm) return;
+    state.customGhostWpm = targetWpm;
+    positionGhostCaret(0);
+    toggleRankingsDrawer(false);
+    resetTest();
+  }
+
+  el.rankingsToggleBtn.addEventListener("click", () => toggleRankingsDrawer());
+  el.drawerCloseBtn.addEventListener("click", () => toggleRankingsDrawer(false));
+  el.drawerBackdrop.addEventListener("click", () => toggleRankingsDrawer(false));
+
+  el.playerNameInput.addEventListener("input", (e) => {
+    const val = e.target.value.trim();
+    state.playerName = val || "Anonymous";
+    localStorage.setItem(STORAGE_KEYS.playerName, val);
+  });
+
+  document.querySelectorAll("[data-rank-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchRankTab(btn.dataset.rankTab));
+  });
+
+  el.lbScopeSelect.addEventListener("change", loadGlobalLeaderboard);
+  el.lbModeSelect.addEventListener("change", loadGlobalLeaderboard);
+  el.lbRefreshBtn.addEventListener("click", loadGlobalLeaderboard);
+
+  el.createRoomBtn.addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: ["time", "words", "quote", "code", "daily"].includes(state.mode) ? state.mode : "time",
+          mode_value: typeof state.modeValue === "number" ? state.modeValue : 15,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      await joinRoomByCode(data.room.code, true);
+    } catch {
+      // Ignore transient errors
+    }
+  });
+
+  el.joinRoomBtn.addEventListener("click", () => {
+    joinRoomByCode(el.joinRoomInput.value, true);
+  });
+
+  el.copyRoomLinkBtn.addEventListener("click", async () => {
+    if (!state.roomCode) return;
+    const shareUrl = `${window.location.origin}/?room=${encodeURIComponent(state.roomCode)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      el.copyRoomLinkBtn.textContent = "Copied!";
+      setTimeout(() => {
+        el.copyRoomLinkBtn.textContent = "Copy Link";
+      }, 1500);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  });
+
+  el.leaveRoomBtn.addEventListener("click", leaveRoom);
+  el.globalLbList.addEventListener("click", handleRaceClick);
+  el.roomLbList.addEventListener("click", handleRaceClick);
+
+  el.ghostPaceSelect.addEventListener("change", () => {
+    state.customGhostWpm = 0;
   });
 
   el.restartBtn.addEventListener("click", () => resetTest());

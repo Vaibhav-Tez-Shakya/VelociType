@@ -1,14 +1,13 @@
-"""FastAPI application for VelociType with rate limiting and in-memory results."""
+"""FastAPI application for VelociType with rate limiting, Postgres/SQLite, and rankings."""
 
 from __future__ import annotations
 
-from collections import OrderedDict, deque
-from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 from pathlib import Path
 import secrets
 from typing import Literal
 
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,54 +15,62 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
+from app.db import (
+    create_room,
+    get_global_leaderboard,
+    get_room,
+    get_room_leaderboard,
+    get_session_results,
+    init_db,
+    insert_score,
+)
 from app.words import get_test_payload
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 
 limiter = Limiter(key_func=get_remote_address)
+SESSION_COOKIE = "velocitype_sid"
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
 
 app = FastAPI(
     title="VelociType API",
-    description="Fast, minimalist typing speed test backend with rate limiting.",
-    version="0.1.0",
+    description="Fast, minimalist typing speed test backend with rate limiting and rankings.",
+    version="0.2.0",
+    lifespan=lifespan,
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
-# Per-session bounded in-memory store (isolated per HTTP-only session cookie).
-SESSION_COOKIE = "velocitype_sid"
-MAX_SESSIONS = 1000
-SESSION_RESULTS: OrderedDict[str, deque[dict]] = OrderedDict()
-
-
-def _get_or_create_session_bucket(session_id: str) -> deque[dict]:
-    """Return the bounded results deque for a session, evicting oldest if full."""
-    if session_id in SESSION_RESULTS:
-        SESSION_RESULTS.move_to_end(session_id)
-        return SESSION_RESULTS[session_id]
-
-    if len(SESSION_RESULTS) >= MAX_SESSIONS:
-        SESSION_RESULTS.popitem(last=False)
-
-    bucket: deque[dict] = deque(maxlen=50)
-    SESSION_RESULTS[session_id] = bucket
-    return bucket
 
 
 class TypingResultIn(BaseModel):
     """Validated payload submitted when a typing test finishes."""
 
-    wpm: float = Field(..., ge=0, le=350)
-    raw_wpm: float = Field(..., ge=0, le=400)
+    player_name: str = Field(default="Anonymous", max_length=24)
+    room_code: str | None = Field(default=None, max_length=16)
+    wpm: float = Field(..., ge=0, le=260)
+    raw_wpm: float = Field(..., ge=0, le=320)
     accuracy: float = Field(..., ge=0, le=100)
     mode: Literal["time", "words", "quote", "code", "daily", "weak", "custom"]
     mode_value: int = Field(..., ge=1, le=500)
-    duration_seconds: float = Field(..., gt=0, le=600)
+    duration_seconds: float = Field(..., ge=1, le=600)
     correct_chars: int = Field(..., ge=0)
     incorrect_chars: int = Field(..., ge=0)
     extra_chars: int = Field(..., ge=0)
     missed_chars: int = Field(..., ge=0)
+
+
+class RoomCreateIn(BaseModel):
+    """Payload for creating a private friend room."""
+
+    mode: Literal["time", "words", "quote", "code", "daily"] = "time"
+    mode_value: int = Field(default=15, ge=1, le=300)
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -114,23 +121,72 @@ async def submit_result(
             max_age=60 * 60 * 24 * 30,
         )
 
-    entry = {
-        **payload.model_dump(),
-        "recorded_at": datetime.now(timezone.utc).isoformat(),
-    }
-    bucket = _get_or_create_session_bucket(session_id)
-    bucket.appendleft(entry)
+    entry = insert_score(
+        session_id=session_id,
+        player_name=payload.player_name,
+        room_code=payload.room_code,
+        wpm=payload.wpm,
+        raw_wpm=payload.raw_wpm,
+        accuracy=payload.accuracy,
+        mode=payload.mode,
+        mode_value=payload.mode_value,
+        duration_seconds=payload.duration_seconds,
+        correct_chars=payload.correct_chars,
+        incorrect_chars=payload.incorrect_chars,
+        extra_chars=payload.extra_chars,
+        missed_chars=payload.missed_chars,
+    )
     return {"saved": True, "result": entry}
 
 
 @app.get("/api/results")
 @limiter.limit("60/minute")
 async def list_results(request: Request, limit: int = Query(default=15, ge=1, le=50)) -> dict:
-    """Return recent in-memory test results for the caller's session only."""
+    """Return recent test results for the caller's session only."""
     session_id = request.cookies.get(SESSION_COOKIE)
-    if not session_id or session_id not in SESSION_RESULTS:
+    if not session_id:
         return {"results": []}
-    return {"results": list(SESSION_RESULTS[session_id])[:limit]}
+    return {"results": get_session_results(session_id, limit=limit)}
+
+
+@app.get("/api/leaderboard")
+@limiter.limit("60/minute")
+async def global_leaderboard(
+    request: Request,
+    mode: Literal["time", "words", "daily"] = Query(default="time"),
+    mode_value: int = Query(default=15, ge=1, le=300),
+    scope: Literal["all", "daily"] = Query(default="all"),
+    limit: int = Query(default=25, ge=1, le=50),
+) -> dict:
+    """Return global rankings by best WPM for a mode/scope, plus caller's rank."""
+    session_id = request.cookies.get(SESSION_COOKIE)
+    return get_global_leaderboard(
+        mode=mode,
+        mode_value=mode_value,
+        scope=scope,
+        session_id=session_id,
+        limit=limit,
+    )
+
+
+@app.post("/api/rooms", status_code=201)
+@limiter.limit("20/minute")
+async def create_friend_room(request: Request, payload: RoomCreateIn) -> dict:
+    """Create a private friend room with a short shareable code."""
+    room = create_room(mode=payload.mode, mode_value=payload.mode_value)
+    return {"room": room}
+
+
+@app.get("/api/rooms/{code}")
+@limiter.limit("60/minute")
+async def fetch_friend_room(request: Request, code: str) -> dict:
+    """Fetch friend room details and current room rankings."""
+    room = get_room(code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+    session_id = request.cookies.get(SESSION_COOKIE)
+    board = get_room_leaderboard(room["code"], session_id=session_id)
+    return {"room": room, **board}
 
 
 if STATIC_DIR.exists():
@@ -175,7 +231,7 @@ async def serve_index():
         return FileResponse(str(index_file))
     return JSONResponse(
         {
-            "message": "VelociType API is running. Frontend UI will be added in Step 3 & 4.",
+            "message": "VelociType API is running.",
             "docs": "/docs",
         }
     )

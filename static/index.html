@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <div class="app-shell">
@@ -105,6 +105,20 @@
             <option value="120">Ghost: 120</option>
           </select>
         </label>
+
+        <span class="dock-sep" aria-hidden="true"></span>
+
+        <button id="rankings-toggle-btn" class="dock-btn" type="button" title="Global &amp; Friend Rankings">
+          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+          <span>Rankings</span>
+        </button>
 
         <span class="dock-sep" aria-hidden="true"></span>
 
@@ -405,6 +419,77 @@
     </footer>
   </div>
 
-  <script src="/static/app.js?v=8"></script>
+  <!-- Toggleable Rankings Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="rankings-drawer" class="rankings-drawer" aria-label="Rankings" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title-wrap">
+        <span class="drawer-title">Rankings</span>
+        <span id="active-room-pill" class="room-pill hidden"></span>
+      </div>
+      <button id="drawer-close-btn" class="dock-btn" type="button" title="Close rankings">✕</button>
+    </div>
+
+    <div class="drawer-player-bar">
+      <label class="player-label" for="player-name-input">Player</label>
+      <input id="player-name-input" type="text" maxlength="24" placeholder="Enter your name..." />
+    </div>
+
+    <div class="drawer-tabs" role="tablist">
+      <button class="drawer-tab active" type="button" data-rank-tab="global">Global</button>
+      <button class="drawer-tab" type="button" data-rank-tab="friends">Friends Room</button>
+    </div>
+
+    <!-- Global Tab -->
+    <div id="global-tab-panel" class="drawer-panel">
+      <div class="drawer-filters">
+        <select id="lb-scope-select" aria-label="Leaderboard scope">
+          <option value="all">All-Time</option>
+          <option value="daily">Today's Daily</option>
+        </select>
+        <select id="lb-mode-select" aria-label="Leaderboard mode">
+          <option value="time:15">time 15</option>
+          <option value="time:30">time 30</option>
+          <option value="time:60">time 60</option>
+          <option value="words:10">words 10</option>
+          <option value="words:25">words 25</option>
+          <option value="words:50">words 50</option>
+          <option value="daily:1">daily</option>
+        </select>
+        <button id="lb-refresh-btn" class="dock-btn" type="button" title="Refresh">↻</button>
+      </div>
+
+      <div id="my-rank-banner" class="my-rank-banner hidden"></div>
+      <div id="global-lb-list" class="lb-list"></div>
+    </div>
+
+    <!-- Friends Room Tab -->
+    <div id="friends-tab-panel" class="drawer-panel hidden">
+      <div class="room-controls">
+        <button id="create-room-btn" class="primary-btn small-btn" type="button">Create Room</button>
+        <div class="join-room-row">
+          <input id="join-room-input" type="text" maxlength="16" placeholder="Room code (e.g. APEX-42)" />
+          <button id="join-room-btn" class="dock-btn active" type="button">Join</button>
+        </div>
+      </div>
+
+      <div id="room-status-bar" class="room-status-bar hidden">
+        <div>
+          <span class="room-code-label">Room:</span>
+          <strong id="room-code-display">—</strong>
+        </div>
+        <div class="room-status-actions">
+          <button id="copy-room-link-btn" class="dock-btn" type="button">Copy Link</button>
+          <button id="leave-room-btn" class="dock-btn" type="button">Leave</button>
+        </div>
+      </div>
+
+      <div id="room-lb-list" class="lb-list">
+        <p class="empty-note">Create a room or enter a friend's code to race together.</p>
+      </div>
+    </div>
+  </aside>
+
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>
