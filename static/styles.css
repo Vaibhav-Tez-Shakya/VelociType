@@ -136,7 +136,21 @@ html,
 body {
   height: 100%;
   background-color: var(--bg);
-  background-image: var(--bg-scene);
+  background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    var(--bg-scene);
   background-attachment: fixed;
   color: var(--text);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -144,6 +158,24 @@ body {
     color 0.35s ease;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+[data-theme="paper"] body {
+  background-image: repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.016) 0px,
+      rgba(0, 0, 0, 0.016) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.016) 0px,
+      rgba(0, 0, 0, 0.016) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    var(--bg-scene);
 }
 
 /* Subtle cross-fade settle when switching themes */
@@ -431,12 +463,14 @@ body.theme-switching .app-shell {
 }
 
 .rail-box {
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 15px;
   overflow: hidden;
-  box-shadow: inset 0 1px 0 var(--key-highlight), 0 10px 28px rgba(0, 0, 0, 0.16);
-  transition: background-color 0.35s ease, border-color 0.35s ease;
+  box-shadow: inset 0 1px 0 var(--key-highlight),
+    0 5px 0 var(--key-skirt),
+    0 14px 28px rgba(0, 0, 0, 0.22);
+  transition: background 0.35s ease, border-color 0.35s ease;
 }
 
 .rail-section {
@@ -559,6 +593,15 @@ body.theme-switching .app-shell {
   width: 100%;
   height: 84px;
   display: block;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="paper"] #live-sparkline {
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .weak-keys-list {
@@ -629,7 +672,17 @@ body.theme-switching .app-shell {
 .tel-item {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 4px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme="paper"] .tel-item {
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.07);
 }
 
 .tel-item strong {
@@ -677,16 +730,18 @@ body.is-typing .side-panel:hover {
 
 .arena-card {
   position: relative;
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 24px 28px 18px;
+  border-radius: 18px;
+  padding: 22px 26px 18px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  box-shadow: inset 0 1px 0 var(--key-highlight), 0 14px 36px rgba(0, 0, 0, 0.2);
-  transition: background-color 0.35s ease, border-color 0.35s ease;
+  gap: 16px;
+  box-shadow: inset 0 1px 0 var(--key-highlight),
+    0 6px 0 var(--key-skirt),
+    0 18px 40px rgba(0, 0, 0, 0.26);
+  transition: background 0.35s ease, border-color 0.35s ease;
 }
 
 .progress-track {
@@ -805,13 +860,23 @@ body.is-typing .side-panel:hover {
   font-size: 0.76rem;
 }
 
-/* Typing Box & Words */
+/* Recessed OLED Typing Screen */
 .typing-box {
   position: relative;
   width: 100%;
   outline: none;
-  padding: 4px 0;
+  padding: 14px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.38),
+    0 1px 0 var(--key-highlight);
   cursor: text;
+}
+
+[data-theme="paper"] .typing-box {
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.09),
+    0 1px 0 var(--key-highlight);
 }
 
 .words-container {
@@ -821,7 +886,7 @@ body.is-typing .side-panel:hover {
   font-family: "JetBrains Mono", monospace;
   font-size: 1.68rem;
   line-height: 2.5rem;
-  max-height: calc(3 * 2.5rem + 1rem);
+  max-height: calc(3 * 2.5rem + 1.5rem);
   padding: 4px 0;
   overflow: hidden;
   user-select: none;
@@ -1019,18 +1084,28 @@ kbd {
   color: var(--sub);
 }
 
-/* Rounded 3D Tactile Keyboard */
+/* Angled 3D Mechanical Keyboard Chassis */
 .virtual-keyboard {
   align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 14px 18px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: inset 0 1px 0 var(--key-highlight), 0 12px 30px rgba(0, 0, 0, 0.22);
+  padding: 16px 22px 20px;
+  background-color: var(--surface);
+  background-image: radial-gradient(circle at 12px 12px, var(--border-strong) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--border-strong) 2px, transparent 2.5px),
+    radial-gradient(circle at 12px calc(100% - 12px), var(--border-strong) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--border-strong) 2px, transparent 2.5px),
+    linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  transform: perspective(900px) rotateX(8deg);
+  transform-origin: center top;
+  box-shadow: inset 0 1px 0 var(--key-highlight),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 9px 0 var(--key-skirt),
+    0 20px 34px rgba(0, 0, 0, 0.32);
   user-select: none;
   transition: background-color 0.35s ease, border-color 0.35s ease;
 }
