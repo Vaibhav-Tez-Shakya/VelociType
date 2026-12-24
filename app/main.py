@@ -57,8 +57,8 @@ class TypingResultIn(BaseModel):
     wpm: float = Field(..., ge=0, le=350)
     raw_wpm: float = Field(..., ge=0, le=400)
     accuracy: float = Field(..., ge=0, le=100)
-    mode: Literal["time", "words", "quote"]
-    mode_value: int = Field(..., ge=1, le=300)
+    mode: Literal["time", "words", "quote", "code", "daily", "weak", "custom"]
+    mode_value: int = Field(..., ge=1, le=500)
     duration_seconds: float = Field(..., gt=0, le=600)
     correct_chars: int = Field(..., ge=0)
     incorrect_chars: int = Field(..., ge=0)
@@ -66,10 +66,10 @@ class TypingResultIn(BaseModel):
     missed_chars: int = Field(..., ge=0)
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 @limiter.limit("120/minute")
 async def health_check(request: Request) -> dict[str, str]:
-    """Simple health check endpoint."""
+    """Health check endpoint (GET + HEAD for uptime monitors)."""
     return {"status": "ok", "app": "VelociType"}
 
 
@@ -77,17 +77,21 @@ async def health_check(request: Request) -> dict[str, str]:
 @limiter.limit("60/minute")
 async def fetch_words(
     request: Request,
-    mode: Literal["time", "words", "quote"] = Query(default="time"),
+    mode: Literal["time", "words", "quote", "code", "daily", "weak"] = Query(default="time"),
     count: int = Query(default=60, ge=10, le=200),
     punctuation: bool = Query(default=False),
     numbers: bool = Query(default=False),
+    language: Literal["python", "javascript", "html", "cpp"] = Query(default="python"),
+    focus: str = Query(default="", max_length=12),
 ) -> dict:
-    """Return randomized words or a quote for a typing session."""
+    """Return randomized words, quotes, code snippets, daily seed, or weak-key drills."""
     return get_test_payload(
         mode=mode,
         count=count,
         punctuation=punctuation,
         numbers=numbers,
+        language=language,
+        focus_chars=focus,
     )
 
 

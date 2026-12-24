@@ -438,6 +438,29 @@ body {
   font-weight: 600;
 }
 
+.rail-action-btn {
+  width: 100%;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.rail-action-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+
+.rail-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .empty-note {
   font-size: 0.74rem;
   color: var(--muted);
@@ -593,6 +616,39 @@ body.is-typing .side-panel:hover {
   font-weight: 600;
 }
 
+/* Custom Text Input */
+.custom-text-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.custom-text-panel textarea {
+  width: 100%;
+  resize: vertical;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  outline: none;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.custom-text-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.small-btn {
+  padding: 6px 14px;
+  font-size: 0.76rem;
+}
+
 /* Typing Box & Words */
 .typing-box {
   position: relative;
@@ -649,6 +705,21 @@ body.is-typing .side-panel:hover {
 
 .letter.extra {
   color: var(--error-extra);
+}
+
+/* Ghost Racer Caret */
+.ghost-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 30px;
+  background: var(--sub);
+  opacity: 0.55;
+  border-radius: 1px;
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 90ms linear;
 }
 
 /* Smooth Caret */

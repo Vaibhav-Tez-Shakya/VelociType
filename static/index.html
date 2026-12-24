@@ -53,6 +53,9 @@
           <button class="mode-btn active" type="button" data-mode="time">time</button>
           <button class="mode-btn" type="button" data-mode="words">words</button>
           <button class="mode-btn" type="button" data-mode="quote">quote</button>
+          <button class="mode-btn" type="button" data-mode="code">code</button>
+          <button class="mode-btn" type="button" data-mode="daily">daily</button>
+          <button class="mode-btn" type="button" data-mode="custom">custom</button>
         </div>
 
         <span class="mode-divider" aria-hidden="true"></span>
@@ -82,6 +85,20 @@
           <span>Confidence</span>
           <span id="confidence-state" class="state-dot">OFF</span>
         </button>
+
+        <label class="control-btn select-wrap" title="1v1 Ghost Pace Racer">
+          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" />
+          </svg>
+          <select id="ghost-pace-select" aria-label="Ghost racer pace">
+            <option value="0">Ghost: Off</option>
+            <option value="pb">Ghost: PB</option>
+            <option value="60">Ghost: 60</option>
+            <option value="80">Ghost: 80</option>
+            <option value="100">Ghost: 100</option>
+            <option value="120">Ghost: 120</option>
+          </select>
+        </label>
 
         <label class="control-btn select-wrap" title="Caret Style">
           <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -188,7 +205,15 @@
               Caps Lock is on
             </div>
 
+            <div id="custom-text-panel" class="custom-text-panel hidden">
+              <textarea id="custom-text-input" rows="3" placeholder="Paste any paragraph, article, or notes here to practice..."></textarea>
+              <div class="custom-text-actions">
+                <button id="custom-text-apply" class="primary-btn small-btn" type="button">Use Custom Text</button>
+              </div>
+            </div>
+
             <div id="typing-box" class="typing-box" tabindex="0" aria-label="Typing test area. Click or start typing.">
+              <div id="ghost-caret" class="ghost-caret hidden" aria-hidden="true"></div>
               <div id="caret" class="caret" data-style="line"></div>
               <div id="words-container" class="words-container"></div>
               <div id="focus-overlay" class="focus-overlay hidden">
@@ -328,6 +353,9 @@
             <div id="weak-keys-list" class="weak-keys-list">
               <span class="empty-note">No misses yet</span>
             </div>
+            <button id="practice-weak-btn" class="rail-action-btn" type="button" disabled>
+              Practice weak keys
+            </button>
           </div>
 
           <div class="rail-divider"></div>

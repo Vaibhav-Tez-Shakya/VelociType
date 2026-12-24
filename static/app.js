@@ -1,4 +1,4 @@
-/* VelociType Core Typing Engine & Live Telemetry */
+/* VelociType Core Typing Engine, Dynamic Words, Ghost Racer & Modes */
 
 (() => {
   "use strict";
@@ -8,36 +8,54 @@
     caretStyle: "velocitype_caret_style",
     confidence: "velocitype_confidence",
     keyboard: "velocitype_keyboard",
+    ghost: "velocitype_ghost",
     pbs: "velocitype_pbs",
     runs: "velocitype_runs",
+    customText: "velocitype_custom_text",
   };
 
   const MODE_VALUES = {
     time: [15, 30, 60],
     words: [10, 25, 50],
     quote: [1],
+    code: ["python", "javascript", "html", "cpp"],
+    daily: [1],
+    custom: [1],
+    weak: [1],
+  };
+
+  const CODE_LABELS = {
+    python: "python",
+    javascript: "js",
+    html: "html",
+    cpp: "c++",
   };
 
   const state = {
     mode: "time",
     modeValue: 15,
+    codeLang: "python",
     punctuation: false,
     numbers: false,
     confidenceMode: false,
     showKeyboard: true,
     caretStyle: "line",
+    ghostSetting: "0",
     theme: "midnight",
+    focusChars: "",
 
     words: [],
     quoteSource: null,
     wordIndex: 0,
     typedWords: [],
+    isAppendingWords: false,
 
     started: false,
     finished: false,
     startTime: null,
     timerId: null,
     sampleTimerId: null,
+    ghostTimerId: null,
     timeLeft: 15,
     elapsedSeconds: 0,
 
@@ -56,6 +74,7 @@
     typingBox: document.getElementById("typing-box"),
     wordsContainer: document.getElementById("words-container"),
     caret: document.getElementById("caret"),
+    ghostCaret: document.getElementById("ghost-caret"),
     focusOverlay: document.getElementById("focus-overlay"),
     progressFill: document.getElementById("progress-fill"),
     hudCounter: document.getElementById("hud-counter"),
@@ -70,8 +89,12 @@
     virtualKeyboard: document.getElementById("virtual-keyboard"),
     confidenceToggle: document.getElementById("confidence-toggle"),
     confidenceState: document.getElementById("confidence-state"),
+    ghostPaceSelect: document.getElementById("ghost-pace-select"),
     caretStyleSelect: document.getElementById("caret-style-select"),
     themeSwatches: document.getElementById("theme-swatches"),
+    customTextPanel: document.getElementById("custom-text-panel"),
+    customTextInput: document.getElementById("custom-text-input"),
+    customTextApply: document.getElementById("custom-text-apply"),
     restartBtn: document.getElementById("restart-btn"),
     brandReset: document.getElementById("brand-reset"),
     nextTestBtn: document.getElementById("next-test-btn"),
@@ -81,6 +104,7 @@
     sideRuns: document.getElementById("side-runs"),
     liveSparkline: document.getElementById("live-sparkline"),
     weakKeysList: document.getElementById("weak-keys-list"),
+    practiceWeakBtn: document.getElementById("practice-weak-btn"),
     telCorrect: document.getElementById("tel-correct"),
     telErrors: document.getElementById("tel-errors"),
     telWords: document.getElementById("tel-words"),
@@ -108,6 +132,10 @@
     el.caret.setAttribute("data-style", savedCaret);
     el.caretStyleSelect.value = savedCaret;
 
+    const savedGhost = localStorage.getItem(STORAGE_KEYS.ghost) || "0";
+    state.ghostSetting = savedGhost;
+    el.ghostPaceSelect.value = savedGhost;
+
     const savedConfidence = localStorage.getItem(STORAGE_KEYS.confidence);
     state.confidenceMode = savedConfidence === "true";
     updateConfidenceUI();
@@ -115,6 +143,11 @@
     const savedKeyboard = localStorage.getItem(STORAGE_KEYS.keyboard);
     state.showKeyboard = savedKeyboard === null ? true : savedKeyboard === "true";
     updateKeyboardUI();
+
+    const savedCustom = localStorage.getItem(STORAGE_KEYS.customText);
+    if (savedCustom) {
+      el.customTextInput.value = savedCustom;
+    }
 
     updateProfilePanel();
   }
@@ -141,7 +174,6 @@
     el.virtualKeyboard.classList.toggle("hidden", !state.showKeyboard);
   }
 
-  // --- Live Keyboard Visualizer ---
   function flashVirtualKey(key, isCorrect) {
     if (!state.showKeyboard) return;
     const normalized = key.toLowerCase();
@@ -155,14 +187,28 @@
     setTimeout(() => keyEl.classList.remove(cls), 140);
   }
 
-  // --- Fetching Words ---
+  // --- Fetching Words & Dynamic Appending ---
   async function loadWords() {
+    if (state.mode === "custom") {
+      const raw = (el.customTextInput.value || "").trim();
+      const parsed = raw ? raw.split(/\s+/).slice(0, 200) : [
+        "Paste", "your", "own", "text", "above", "and", "click", "Use", "Custom", "Text."
+      ];
+      state.words = parsed;
+      state.quoteSource = "Custom Text";
+      state.typedWords = state.words.map(() => "");
+      renderWords();
+      return;
+    }
+
     const count = state.mode === "words" ? state.modeValue : 80;
     const params = new URLSearchParams({
       mode: state.mode,
       count: String(count),
       punctuation: String(state.punctuation),
       numbers: String(state.numbers),
+      language: state.codeLang,
+      focus: state.focusChars,
     });
 
     try {
@@ -175,7 +221,6 @@
       state.words = [
         "velocity", "rhythm", "keyboard", "focus", "practice", "stream",
         "accuracy", "speed", "python", "fastapi", "minimal", "signal",
-        "typing", "smooth", "caret", "design", "browser", "latency",
       ];
       state.quoteSource = null;
     }
@@ -184,29 +229,68 @@
     renderWords();
   }
 
-  // --- Rendering Words & Smooth Caret ---
+  async function maybeAppendMoreWords() {
+    if (state.mode !== "time" || state.isAppendingWords || state.finished) return;
+    if (state.wordIndex < state.words.length - 15) return;
+
+    state.isAppendingWords = true;
+    try {
+      const params = new URLSearchParams({
+        mode: "time",
+        count: "50",
+        punctuation: String(state.punctuation),
+        numbers: String(state.numbers),
+      });
+      const response = await fetch(`/api/words?${params.toString()}`);
+      if (!response.ok) return;
+      const data = await response.json();
+      const extra = data.words || [];
+      if (!extra.length) return;
+
+      const startIdx = state.words.length;
+      state.words.push(...extra);
+      state.typedWords.push(...extra.map(() => ""));
+
+      const fragment = document.createDocumentFragment();
+      extra.forEach((word, offset) => {
+        fragment.appendChild(createWordElement(word, startIdx + offset));
+      });
+      el.wordsContainer.appendChild(fragment);
+    } catch {
+      // Ignore transient network errors during live append
+    } finally {
+      state.isAppendingWords = false;
+    }
+  }
+
+  function createWordElement(word, wIdx) {
+    const wordEl = document.createElement("div");
+    wordEl.className = "word";
+    wordEl.dataset.index = String(wIdx);
+
+    for (let cIdx = 0; cIdx < word.length; cIdx++) {
+      const charSpan = document.createElement("span");
+      charSpan.className = "letter";
+      charSpan.textContent = word[cIdx];
+      wordEl.appendChild(charSpan);
+    }
+    return wordEl;
+  }
+
   function renderWords() {
     el.wordsContainer.innerHTML = "";
     const fragment = document.createDocumentFragment();
-
     state.words.forEach((word, wIdx) => {
-      const wordEl = document.createElement("div");
-      wordEl.className = "word";
-      wordEl.dataset.index = String(wIdx);
-
-      for (let cIdx = 0; cIdx < word.length; cIdx++) {
-        const charSpan = document.createElement("span");
-        charSpan.className = "letter";
-        charSpan.textContent = word[cIdx];
-        wordEl.appendChild(charSpan);
-      }
-      fragment.appendChild(wordEl);
+      fragment.appendChild(createWordElement(word, wIdx));
     });
 
     el.wordsContainer.appendChild(fragment);
     el.wordsContainer.scrollTop = 0;
     updateWordVisuals(0);
-    requestAnimationFrame(positionCaret);
+    requestAnimationFrame(() => {
+      positionCaret();
+      positionGhostCaret(0);
+    });
   }
 
   function updateWordVisuals(wIdx) {
@@ -283,6 +367,63 @@
     }
   }
 
+  // --- 1v1 Ghost / Pace Racer ---
+  function getGhostWpm() {
+    if (state.ghostSetting === "0") return 0;
+    if (state.ghostSetting === "pb") {
+      const pbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
+      const modeKey = `${state.mode}-${state.modeValue}`;
+      return pbs[modeKey] || 60;
+    }
+    return Number(state.ghostSetting) || 0;
+  }
+
+  function positionGhostCaret(charOffset) {
+    const ghostWpm = getGhostWpm();
+    if (!ghostWpm || state.finished) {
+      el.ghostCaret.classList.add("hidden");
+      return;
+    }
+    el.ghostCaret.classList.remove("hidden");
+
+    let remaining = Math.max(0, Math.floor(charOffset));
+    let gWordIdx = 0;
+    while (gWordIdx < state.words.length - 1 && remaining > state.words[gWordIdx].length) {
+      remaining -= state.words[gWordIdx].length + 1;
+      gWordIdx++;
+    }
+
+    const wordEl = el.wordsContainer.children[gWordIdx];
+    if (!wordEl) return;
+
+    const letters = wordEl.querySelectorAll(".letter:not(.extra)");
+    const boxRect = el.typingBox.getBoundingClientRect();
+    let targetRect;
+    let atEnd = false;
+
+    if (remaining < letters.length) {
+      targetRect = letters[remaining].getBoundingClientRect();
+    } else if (letters.length > 0) {
+      targetRect = letters[letters.length - 1].getBoundingClientRect();
+      atEnd = true;
+    } else {
+      targetRect = wordEl.getBoundingClientRect();
+    }
+
+    const left = (atEnd ? targetRect.right : targetRect.left) - boxRect.left;
+    const top = targetRect.top - boxRect.top;
+
+    // Hide ghost caret if it has scrolled outside the visible word container
+    const containerRect = el.wordsContainer.getBoundingClientRect();
+    if (targetRect.top < containerRect.top - 4 || targetRect.bottom > containerRect.bottom + 4) {
+      el.ghostCaret.classList.add("hidden");
+      return;
+    }
+
+    el.ghostCaret.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    el.ghostCaret.style.height = `${Math.round(targetRect.height || 28)}px`;
+  }
+
   // --- Metrics, Telemetry & Sparkline ---
   function computeCharStats() {
     let correctChars = 0;
@@ -354,6 +495,7 @@
 
     if (!entries.length) {
       el.weakKeysList.innerHTML = `<span class="empty-note">No misses yet</span>`;
+      el.practiceWeakBtn.disabled = true;
       return;
     }
 
@@ -363,6 +505,7 @@
           `<span class="weak-key-chip">${ch === " " ? "SPC" : ch.toUpperCase()} <span>&times;${count}</span></span>`
       )
       .join("");
+    el.practiceWeakBtn.disabled = false;
   }
 
   function drawSparkline() {
@@ -437,7 +580,7 @@
       el.progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
     } else {
       el.hudCounter.textContent = `${state.wordIndex}/${state.words.length}`;
-      el.hudUnit.textContent = "words";
+      el.hudUnit.textContent = state.mode === "code" ? state.codeLang : "words";
       const pct = state.words.length ? (state.wordIndex / state.words.length) * 100 : 0;
       el.progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
     }
@@ -484,6 +627,15 @@
       updateLiveHUD();
       drawSparkline();
     }, 1000);
+
+    const ghostWpm = getGhostWpm();
+    if (ghostWpm > 0) {
+      state.ghostTimerId = setInterval(() => {
+        const elapsedSec = (Date.now() - state.startTime) / 1000;
+        const charsPerSec = (ghostWpm * 5) / 60;
+        positionGhostCaret(elapsedSec * charsPerSec);
+      }, 90);
+    }
   }
 
   async function finishTest() {
@@ -491,8 +643,10 @@
     state.finished = true;
     clearInterval(state.timerId);
     clearInterval(state.sampleTimerId);
+    clearInterval(state.ghostTimerId);
     document.body.classList.remove("is-typing");
     el.progressFill.style.width = "100%";
+    el.ghostCaret.classList.add("hidden");
 
     const durationSeconds = state.startTime
       ? Math.max((Date.now() - state.startTime) / 1000, 1)
@@ -528,7 +682,11 @@
     el.resTime.textContent = `${Math.round(durationSeconds)}s`;
     el.rankBadge.textContent = getSpeedRank(metrics.wpm);
     el.resultsModeLabel.textContent =
-      state.mode === "quote" ? "quote" : `${state.mode} ${state.modeValue}`;
+      state.mode === "code"
+        ? `code ${state.codeLang}`
+        : ["quote", "daily", "custom", "weak"].includes(state.mode)
+        ? state.mode
+        : `${state.mode} ${state.modeValue}`;
     el.quoteSource.textContent = state.quoteSource ? `— ${state.quoteSource}` : "";
     el.pbBadge.classList.toggle("hidden", !isNewPb);
 
@@ -548,7 +706,7 @@
           raw_wpm: metrics.rawWpm,
           accuracy: metrics.accuracy,
           mode: state.mode,
-          mode_value: state.modeValue,
+          mode_value: typeof state.modeValue === "number" ? state.modeValue : 1,
           duration_seconds: Number(durationSeconds.toFixed(2)),
           correct_chars: metrics.correctChars,
           incorrect_chars: metrics.incorrectChars,
@@ -720,6 +878,7 @@
       const completedIdx = state.wordIndex;
       state.wordIndex++;
       updateWordVisuals(completedIdx);
+      maybeAppendMoreWords();
 
       if (state.wordIndex >= state.words.length) {
         finishTest();
@@ -763,7 +922,7 @@
       updateLiveHUD();
 
       if (
-        (state.mode === "words" || state.mode === "quote") &&
+        state.mode !== "time" &&
         state.wordIndex === state.words.length - 1 &&
         nextTyped === target
       ) {
@@ -773,9 +932,10 @@
   }
 
   // --- Reset & Mode Controls ---
-  async function resetTest() {
+  async function resetTest(preserveWeakKeys = false) {
     clearInterval(state.timerId);
     clearInterval(state.sampleTimerId);
+    clearInterval(state.ghostTimerId);
 
     state.started = false;
     state.finished = false;
@@ -784,12 +944,15 @@
     state.totalKeystrokes = 0;
     state.correctKeystrokes = 0;
     state.wpmTimeline = [];
-    state.missedKeys = {};
-    state.timeLeft = state.modeValue;
+    if (!preserveWeakKeys) {
+      state.missedKeys = {};
+    }
+    state.timeLeft = typeof state.modeValue === "number" ? state.modeValue : 15;
 
     document.body.classList.remove("is-typing");
     el.resultsView.classList.add("hidden");
     el.typingView.classList.remove("hidden");
+    el.customTextPanel.classList.toggle("hidden", state.mode !== "custom");
 
     el.liveWpm.textContent = "0";
     el.liveAcc.textContent = "100%";
@@ -800,17 +963,36 @@
 
     await loadWords();
     updateLiveHUD();
-    el.typingBox.focus();
+    if (state.mode !== "custom") {
+      el.typingBox.focus();
+    }
   }
 
   function renderModeValues() {
-    const values = MODE_VALUES[state.mode];
-    if (state.mode === "quote") {
-      el.modeValuesGroup.innerHTML = `<span class="mode-tag">random quote</span>`;
+    if (state.mode === "code") {
+      el.modeValuesGroup.innerHTML = MODE_VALUES.code
+        .map(
+          (lang) =>
+            `<button class="mode-btn ${lang === state.codeLang ? "active" : ""}" type="button" data-value="${lang}">${CODE_LABELS[lang]}</button>`
+        )
+        .join("");
       state.modeValue = 1;
       return;
     }
 
+    if (["quote", "daily", "custom", "weak"].includes(state.mode)) {
+      const labelMap = {
+        quote: "random quote",
+        daily: "today's seed",
+        custom: "your text",
+        weak: "weak keys",
+      };
+      el.modeValuesGroup.innerHTML = `<span class="mode-tag">${labelMap[state.mode]}</span>`;
+      state.modeValue = 1;
+      return;
+    }
+
+    const values = MODE_VALUES[state.mode];
     if (!values.includes(state.modeValue)) {
       state.modeValue = values[0];
     }
@@ -845,6 +1027,7 @@
     const btn = e.target.closest("[data-mode]");
     if (!btn) return;
     state.mode = btn.dataset.mode;
+    state.focusChars = "";
     el.testModeGroup
       .querySelectorAll(".mode-btn")
       .forEach((b) => b.classList.toggle("active", b === btn));
@@ -855,7 +1038,11 @@
   el.modeValuesGroup.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-value]");
     if (!btn) return;
-    state.modeValue = Number(btn.dataset.value);
+    if (state.mode === "code") {
+      state.codeLang = btn.dataset.value;
+    } else {
+      state.modeValue = Number(btn.dataset.value);
+    }
     el.modeValuesGroup
       .querySelectorAll(".mode-btn")
       .forEach((b) => b.classList.toggle("active", b === btn));
@@ -885,6 +1072,13 @@
     el.typingBox.focus();
   });
 
+  el.ghostPaceSelect.addEventListener("change", (e) => {
+    state.ghostSetting = e.target.value;
+    localStorage.setItem(STORAGE_KEYS.ghost, state.ghostSetting);
+    positionGhostCaret(0);
+    el.typingBox.focus();
+  });
+
   el.caretStyleSelect.addEventListener("change", (e) => {
     state.caretStyle = e.target.value;
     localStorage.setItem(STORAGE_KEYS.caretStyle, state.caretStyle);
@@ -902,9 +1096,31 @@
     el.typingBox.focus();
   });
 
-  el.restartBtn.addEventListener("click", resetTest);
-  el.brandReset.addEventListener("click", resetTest);
-  el.nextTestBtn.addEventListener("click", resetTest);
+  el.customTextApply.addEventListener("click", () => {
+    localStorage.setItem(STORAGE_KEYS.customText, el.customTextInput.value);
+    resetTest();
+    el.typingBox.focus();
+  });
+
+  el.practiceWeakBtn.addEventListener("click", () => {
+    const keys = Object.entries(state.missedKeys)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([k]) => k)
+      .join("");
+    if (!keys) return;
+    state.mode = "weak";
+    state.focusChars = keys;
+    el.testModeGroup
+      .querySelectorAll(".mode-btn")
+      .forEach((b) => b.classList.remove("active"));
+    renderModeValues();
+    resetTest(true);
+  });
+
+  el.restartBtn.addEventListener("click", () => resetTest());
+  el.brandReset.addEventListener("click", () => resetTest());
+  el.nextTestBtn.addEventListener("click", () => resetTest());
 
   // Boot
   loadPreferences();
