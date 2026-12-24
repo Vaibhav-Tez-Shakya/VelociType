@@ -14,8 +14,8 @@
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
@@ -37,7 +37,7 @@
           <!-- Eye Slit -->
           <path d="M35 15L41 16.2L37.2 18.2L35 15Z" fill="var(--bg)" />
         </svg>
-        <span class="brand-name">VelociType</span>
+        <span class="brand-name">Veloci<span class="brand-accent">Type</span></span>
       </button>
 
       <!-- Segmented Mode Bar -->
@@ -49,7 +49,8 @@
 
         <span class="mode-divider" aria-hidden="true"></span>
 
-        <div class="mode-group" id="test-mode-group">
+        <div class="mode-group sliding-group" id="test-mode-group">
+          <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
           <button class="mode-btn active" type="button" data-mode="time">time</button>
           <button class="mode-btn" type="button" data-mode="words">words</button>
           <button class="mode-btn" type="button" data-mode="quote">quote</button>
@@ -327,6 +328,14 @@
           </div>
 
           <div class="results-actions">
+            <button id="download-scorecard-btn" class="restart-btn scorecard-btn" type="button">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download Scorecard</span>
+            </button>
             <button id="next-test-btn" class="primary-btn" type="button">Next Test &rarr;</button>
           </div>
         </section>
@@ -389,6 +398,6 @@
     </footer>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

@@ -190,31 +190,38 @@ body.theme-switching .app-shell {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: transparent;
   border: none;
   color: var(--text);
   cursor: pointer;
   user-select: none;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .brand-logo {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   color: var(--accent);
+  filter: drop-shadow(0 3px 10px var(--accent-soft));
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
 }
 
 .brand:hover .brand-logo {
-  transform: translateY(-2px) scale(1.04);
+  transform: translateY(-2px) scale(1.05);
 }
 
 .brand-name {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 1.25rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.48rem;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.brand-accent {
+  color: var(--accent);
+  transition: color 0.35s ease;
 }
 
 /* Segmented Mode Bar (3D Tactile Container) */
@@ -235,6 +242,36 @@ body.theme-switching .app-shell {
   display: flex;
   align-items: center;
   gap: 3px;
+}
+
+.sliding-group {
+  position: relative;
+}
+
+.mode-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--key-top), var(--key-bottom));
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--key-highlight), 0 2px 0 var(--key-skirt);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliding-group .mode-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.sliding-group .mode-btn.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .mode-divider {
@@ -785,15 +822,34 @@ body.is-typing .side-panel:hover {
   font-size: 1.68rem;
   line-height: 2.5rem;
   max-height: calc(3 * 2.5rem + 1rem);
+  padding: 4px 0;
   overflow: hidden;
   user-select: none;
   scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 91%, transparent 100%);
 }
 
 .word {
   display: inline-flex;
   position: relative;
   border-bottom: 2px solid transparent;
+}
+
+.word.word-pop {
+  animation: word-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes word-pop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
 }
 
 .word.active {
@@ -1021,7 +1077,8 @@ kbd {
   color: var(--accent);
   border-color: var(--accent);
   box-shadow: inset 0 1px 0 var(--key-highlight),
-    0 1px 0 var(--key-skirt);
+    0 1px 0 var(--key-skirt),
+    0 0 14px var(--accent-soft);
 }
 
 .kb-key.miss {
@@ -1030,7 +1087,25 @@ kbd {
   color: var(--error);
   border-color: var(--error);
   box-shadow: inset 0 1px 0 var(--key-highlight),
-    0 1px 0 var(--key-skirt);
+    0 1px 0 var(--key-skirt),
+    0 0 14px var(--error-soft);
+}
+
+/* Per-Key Accuracy Heatmap */
+.kb-key.heat-good {
+  border-color: rgba(110, 231, 183, 0.32);
+  color: var(--text);
+}
+
+.kb-key.heat-warn {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fbbf24;
+}
+
+.kb-key.heat-bad {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: var(--error);
+  background: var(--error-soft);
 }
 
 /* Results View */
@@ -1204,6 +1279,15 @@ kbd {
 .results-actions {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.scorecard-btn {
+  padding: 10px 18px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82rem;
 }
 
 .primary-btn {

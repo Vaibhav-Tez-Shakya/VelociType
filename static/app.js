@@ -63,6 +63,8 @@
     correctKeystrokes: 0,
     wpmTimeline: [],
     missedKeys: {},
+    keyStats: {},
+    lastResult: null,
     tabPressed: false,
   };
 
@@ -83,6 +85,7 @@
     liveAcc: document.getElementById("live-acc"),
     capsWarning: document.getElementById("capslock-warning"),
     testModeGroup: document.getElementById("test-mode-group"),
+    modeIndicator: document.getElementById("mode-indicator"),
     modeValuesGroup: document.getElementById("mode-values-group"),
     modifierToggles: document.getElementById("modifier-toggles"),
     keyboardToggle: document.getElementById("keyboard-toggle"),
@@ -98,6 +101,7 @@
     restartBtn: document.getElementById("restart-btn"),
     brandReset: document.getElementById("brand-reset"),
     nextTestBtn: document.getElementById("next-test-btn"),
+    downloadScorecardBtn: document.getElementById("download-scorecard-btn"),
     sideRank: document.getElementById("side-rank"),
     sideModePb: document.getElementById("side-mode-pb"),
     sideAllPb: document.getElementById("side-all-pb"),
@@ -180,7 +184,44 @@
     el.virtualKeyboard.classList.toggle("hidden", !state.showKeyboard);
   }
 
+  function updateModeIndicator() {
+    if (!el.modeIndicator) return;
+    const activeBtn = el.testModeGroup.querySelector(".mode-btn.active");
+    if (!activeBtn) {
+      el.modeIndicator.style.opacity = "0";
+      return;
+    }
+    el.modeIndicator.style.opacity = "1";
+    el.modeIndicator.style.width = `${activeBtn.offsetWidth}px`;
+    el.modeIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  }
+
+  function recordKeyStat(key, isCorrect) {
+    const normalized = key.toLowerCase();
+    const stat = state.keyStats[normalized] || { hits: 0, misses: 0 };
+    if (isCorrect) stat.hits++;
+    else stat.misses++;
+    state.keyStats[normalized] = stat;
+
+    const keyEl = el.virtualKeyboard.querySelector(`[data-key="${CSS.escape(normalized)}"]`);
+    if (!keyEl) return;
+    const total = stat.hits + stat.misses;
+    keyEl.classList.remove("heat-good", "heat-warn", "heat-bad");
+    if (total < 2) return;
+    const acc = stat.hits / total;
+    if (acc >= 0.9) keyEl.classList.add("heat-good");
+    else if (acc >= 0.7) keyEl.classList.add("heat-warn");
+    else keyEl.classList.add("heat-bad");
+  }
+
+  function clearKeyHeatmap() {
+    el.virtualKeyboard
+      .querySelectorAll(".kb-key")
+      .forEach((k) => k.classList.remove("heat-good", "heat-warn", "heat-bad"));
+  }
+
   function flashVirtualKey(key, isCorrect) {
+    recordKeyStat(key, isCorrect);
     if (!state.showKeyboard) return;
     const normalized = key.toLowerCase();
     const keyEl = el.virtualKeyboard.querySelector(`[data-key="${CSS.escape(normalized)}"]`);
@@ -699,6 +740,16 @@
     el.typingView.classList.add("hidden");
     el.resultsView.classList.remove("hidden");
 
+    state.lastResult = {
+      wpm: metrics.wpm,
+      rawWpm: metrics.rawWpm,
+      accuracy: metrics.accuracy,
+      rank: getSpeedRank(metrics.wpm),
+      modeLabel: el.resultsModeLabel.textContent,
+      durationSeconds: Math.round(durationSeconds),
+      isNewPb,
+    };
+
     updateProfilePanel();
     drawSparkline();
     drawWpmChart();
@@ -882,6 +933,14 @@
 
       flashVirtualKey(" ", wordOk);
       const completedIdx = state.wordIndex;
+      if (wordOk) {
+        const doneEl = el.wordsContainer.children[completedIdx];
+        if (doneEl) {
+          doneEl.classList.remove("word-pop");
+          void doneEl.offsetWidth;
+          doneEl.classList.add("word-pop");
+        }
+      }
       state.wordIndex++;
       updateWordVisuals(completedIdx);
       maybeAppendMoreWords();
@@ -952,6 +1011,8 @@
     state.wpmTimeline = [];
     if (!preserveWeakKeys) {
       state.missedKeys = {};
+      state.keyStats = {};
+      clearKeyHeatmap();
     }
     state.timeLeft = typeof state.modeValue === "number" ? state.modeValue : 15;
 
@@ -1011,11 +1072,105 @@
       .join("");
   }
 
+  function downloadScorecard() {
+    if (!state.lastResult) return;
+    const canvas = document.createElement("canvas");
+    const w = 840;
+    const h = 420;
+    canvas.width = w * 2;
+    canvas.height = h * 2;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(2, 2);
+
+    const styles = getComputedStyle(document.documentElement);
+    const bg = styles.getPropertyValue("--bg").trim() || "#0b0f17";
+    const surface = styles.getPropertyValue("--surface").trim() || "#141a26";
+    const text = styles.getPropertyValue("--text").trim() || "#eef2f8";
+    const muted = styles.getPropertyValue("--sub").trim() || "#919cb2";
+    const accent = styles.getPropertyValue("--accent").trim() || "#38bdf8";
+    const border = styles.getPropertyValue("--border-strong").trim() || "rgba(255,255,255,0.14)";
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = surface;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(24, 24, w - 48, h - 48, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header
+    ctx.fillStyle = text;
+    ctx.font = "700 26px Space Grotesk, Inter, sans-serif";
+    ctx.fillText("VelociType", 54, 74);
+
+    ctx.fillStyle = accent;
+    ctx.font = "600 13px JetBrains Mono, monospace";
+    ctx.fillText(
+      `${state.lastResult.modeLabel.toUpperCase()}  •  ${state.lastResult.rank.toUpperCase()}`,
+      54,
+      100
+    );
+
+    // Hero Metrics
+    ctx.fillStyle = muted;
+    ctx.font = "500 14px JetBrains Mono, monospace";
+    ctx.fillText("WPM", 54, 155);
+    ctx.fillText("ACCURACY", 220, 155);
+    ctx.fillText("RAW WPM", 410, 155);
+    ctx.fillText("TIME", 570, 155);
+
+    ctx.fillStyle = accent;
+    ctx.font = "700 62px JetBrains Mono, monospace";
+    ctx.fillText(String(state.lastResult.wpm), 54, 218);
+
+    ctx.fillStyle = text;
+    ctx.fillText(`${state.lastResult.accuracy}%`, 220, 218);
+
+    ctx.font = "600 36px JetBrains Mono, monospace";
+    ctx.fillText(String(state.lastResult.rawWpm), 410, 206);
+    ctx.fillText(`${state.lastResult.durationSeconds}s`, 570, 206);
+
+    // Mini progression line at bottom
+    const pts = state.wpmTimeline;
+    if (pts.length > 1) {
+      const gx = 54;
+      const gy = 265;
+      const gw = w - 108;
+      const gh = 92;
+      const maxWpm = Math.max(40, ...pts.map((p) => p.wpm)) + 10;
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const x = gx + (idx / (pts.length - 1)) * gw;
+        const y = gy + gh - (p.wpm / maxWpm) * gh;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = muted;
+    ctx.font = "500 12px JetBrains Mono, monospace";
+    ctx.fillText("velocitype-jvak.onrender.com", 54, h - 46);
+
+    const link = document.createElement("a");
+    link.download = `velocitype-${state.lastResult.wpm}wpm.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
   // --- Event Listeners ---
   document.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", () => {
     requestAnimationFrame(positionCaret);
     drawSparkline();
+    updateModeIndicator();
   });
 
   el.typingBox.addEventListener("focus", () => {
@@ -1037,6 +1192,7 @@
     el.testModeGroup
       .querySelectorAll(".mode-btn")
       .forEach((b) => b.classList.toggle("active", b === btn));
+    updateModeIndicator();
     renderModeValues();
     resetTest();
   });
@@ -1120,6 +1276,7 @@
     el.testModeGroup
       .querySelectorAll(".mode-btn")
       .forEach((b) => b.classList.remove("active"));
+    updateModeIndicator();
     renderModeValues();
     resetTest(true);
   });
@@ -1127,9 +1284,11 @@
   el.restartBtn.addEventListener("click", () => resetTest());
   el.brandReset.addEventListener("click", () => resetTest());
   el.nextTestBtn.addEventListener("click", () => resetTest());
+  el.downloadScorecardBtn.addEventListener("click", downloadScorecard);
 
   // Boot
   loadPreferences();
   renderModeValues();
+  requestAnimationFrame(updateModeIndicator);
   resetTest();
 })();
