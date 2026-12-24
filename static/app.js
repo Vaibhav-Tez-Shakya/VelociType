@@ -353,7 +353,7 @@
       .slice(0, 4);
 
     if (!entries.length) {
-      el.weakKeysList.innerHTML = `<span class="empty-note">Clean run — no misses yet</span>`;
+      el.weakKeysList.innerHTML = `<span class="empty-note">No misses yet</span>`;
       return;
     }
 
