@@ -153,6 +153,12 @@
   }
 
   function applyTheme(themeName, redraw = true) {
+    if (redraw) {
+      document.body.classList.remove("theme-switching");
+      void document.body.offsetWidth;
+      document.body.classList.add("theme-switching");
+      setTimeout(() => document.body.classList.remove("theme-switching"), 400);
+    }
     state.theme = themeName;
     el.html.setAttribute("data-theme", themeName);
     el.themeSwatches.querySelectorAll("[data-theme-option]").forEach((btn) => {
