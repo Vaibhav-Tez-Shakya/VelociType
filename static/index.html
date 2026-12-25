@@ -14,8 +14,8 @@
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=15" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -23,21 +23,22 @@
     <header class="topbar">
       <button class="brand" id="brand-reset" type="button" title="Restart test">
         <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <!-- Mechanical Keycap Base -->
-          <rect x="4" y="4" width="56" height="56" rx="14" fill="var(--surface-2)" stroke="currentColor" stroke-opacity="0.35" stroke-width="2" />
-          <rect x="10" y="8" width="44" height="42" rx="10" fill="var(--bg)" stroke="currentColor" stroke-opacity="0.18" stroke-width="1.2" />
-          <!-- Mini Keyboard Spacebar Row -->
-          <rect x="15" y="43" width="6" height="3" rx="1.5" fill="currentColor" fill-opacity="0.35" />
-          <rect x="23" y="43" width="18" height="3" rx="1.5" fill="currentColor" fill-opacity="0.55" />
-          <rect x="43" y="43" width="6" height="3" rx="1.5" fill="currentColor" fill-opacity="0.35" />
+          <!-- 3D Mechanical Keycap Skirt & Frame -->
+          <rect x="4" y="7" width="56" height="53" rx="14" fill="var(--key-skirt)" />
+          <rect x="4" y="4" width="56" height="53" rx="14" fill="var(--surface-2)" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8" />
+          <rect x="10" y="8" width="44" height="41" rx="10" fill="var(--bg)" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.1" />
+          <!-- Mini Keyboard Bottom Row -->
+          <rect x="15" y="42.5" width="6" height="3" rx="1.5" fill="currentColor" fill-opacity="0.38" />
+          <rect x="23" y="42.5" width="18" height="3" rx="1.5" fill="currentColor" fill-opacity="0.68" />
+          <rect x="43" y="42.5" width="6" height="3" rx="1.5" fill="currentColor" fill-opacity="0.38" />
           <!-- Velociraptor Head + Swept Crest -->
-          <path d="M17 22L28 12L41 11L51 17L43 22H34L38 26L30 29L25 25L18 29L17 22Z" fill="currentColor" />
+          <path d="M16 22L27.5 11.5L41.5 10.5L51.5 16.5L43 21.5H34.5L38 25.5L29.5 28.5L24.5 24.5L17.5 28.5L16 22Z" fill="currentColor" />
           <!-- Lightning Bolt Strike -->
-          <path d="M32 24H46L39 30H33L26 45L30 33H22L32 24Z" fill="currentColor" fill-opacity="0.88" />
-          <!-- Eye Slit -->
-          <path d="M35 15L41 16.2L37.2 18.2L35 15Z" fill="var(--bg)" />
+          <path d="M32 23.5H46.5L39 29.5H33L26 43.5L30 32H22L32 23.5Z" fill="currentColor" fill-opacity="0.9" />
+          <!-- Sharp Eye Slit -->
+          <path d="M35 14.5L41.5 15.8L37.4 17.8L35 14.5Z" fill="var(--bg)" />
         </svg>
-        <span class="brand-name">Veloci<span class="brand-accent">Type</span></span>
+        <span class="brand-name"><span class="brand-lead">Veloci</span><span class="brand-accent">Type</span></span>
       </button>
 
       <!-- Right Global Navigation Dock -->
@@ -540,6 +541,6 @@
     </form>
   </div>
 
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>
