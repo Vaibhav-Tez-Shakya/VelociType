@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <link rel="stylesheet" href="/static/styles.css?v=17" />
 </head>
 <body>
   <div class="app-shell">
@@ -89,6 +89,10 @@
               <div class="stat-row">
                 <span>Completed</span>
                 <strong id="side-runs">0</strong>
+              </div>
+              <div class="stat-row">
+                <span>Daily streak</span>
+                <strong class="accent" id="side-streak">0d</strong>
               </div>
             </div>
           </div>
@@ -179,6 +183,19 @@
                     </button>
                   </div>
                   <div class="pop-row">
+                    <span class="pop-label">Sudden death (1 miss)</span>
+                    <button id="sudden-death-toggle" class="dock-btn" type="button">
+                      <span id="sudden-death-state" class="state-dot">OFF</span>
+                    </button>
+                  </div>
+                  <div class="pop-row">
+                    <span class="pop-label">Vocabulary</span>
+                    <select id="difficulty-select" class="pop-select" aria-label="Word difficulty">
+                      <option value="standard">English 200</option>
+                      <option value="hard">English Hard</option>
+                    </select>
+                  </div>
+                  <div class="pop-row">
                     <span class="pop-label">Ghost pace</span>
                     <select id="ghost-pace-select" class="pop-select" aria-label="Ghost racer pace">
                       <option value="0">Off</option>
@@ -266,6 +283,15 @@
             </div>
           </div>
 
+          <!-- Live Friend Room Race Strip -->
+          <div id="live-race-bar" class="live-race-bar hidden" aria-live="polite">
+            <div class="live-race-header">
+              <span>Live Room Race</span>
+              <span id="live-race-code" class="room-pill">—</span>
+            </div>
+            <div id="live-race-players" class="live-race-players"></div>
+          </div>
+
           <!-- Tactile Mini-Keyboard -->
           <div id="virtual-keyboard" class="virtual-keyboard" aria-hidden="true">
             <div class="kb-row">
@@ -347,6 +373,10 @@
                 <span class="stat-label">characters</span>
                 <span class="stat-value-sm" id="res-chars">0 / 0 / 0 / 0</span>
                 <span class="stat-sub">correct / wrong / extra / missed</span>
+              </div>
+              <div class="strip-cell">
+                <span class="stat-label">consistency</span>
+                <span class="stat-value-sm" id="res-consistency">100%</span>
               </div>
               <div class="strip-cell">
                 <span class="stat-label">personal best</span>
@@ -452,9 +482,10 @@
       <button id="drawer-signin-btn" class="race-btn" type="button">Sign In</button>
     </div>
 
-    <div class="drawer-tabs" role="tablist">
+    <div class="drawer-tabs three-tabs" role="tablist">
       <button class="drawer-tab active" type="button" data-rank-tab="global">Global</button>
-      <button class="drawer-tab" type="button" data-rank-tab="friends">Friends Room</button>
+      <button class="drawer-tab" type="button" data-rank-tab="friends">Friends</button>
+      <button class="drawer-tab" type="button" data-rank-tab="history">My History</button>
     </div>
 
     <!-- Global Tab -->
@@ -505,6 +536,14 @@
         <p class="empty-note">Create a room or enter a friend's code to race together.</p>
       </div>
     </div>
+
+    <!-- My History Tab -->
+    <div id="history-tab-panel" class="drawer-panel hidden">
+      <canvas id="history-sparkline" width="380" height="78"></canvas>
+      <div id="my-history-list" class="lb-list">
+        <p class="empty-note">Complete a test to see your history.</p>
+      </div>
+    </div>
   </aside>
 
   <!-- Account Sign In / Sign Up Modal -->
@@ -541,6 +580,6 @@
     </form>
   </div>
 
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
 </body>
 </html>

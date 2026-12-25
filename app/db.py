@@ -263,8 +263,45 @@ def delete_auth_session(token: str | None) -> None:
         cur.execute(f"DELETE FROM auth_sessions WHERE token = {p}", (token,))
 
 
+def get_user_daily_streak(user_id: int) -> int:
+    """Count consecutive UTC days (ending today or yesterday) with a completed daily run."""
+    p = _ph()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f"""
+            SELECT DISTINCT daily_date
+            FROM scores
+            WHERE user_id = {p} AND mode = 'daily'
+            ORDER BY daily_date DESC
+            LIMIT 60
+            """,
+            (user_id,),
+        )
+        dates = [row[0] for row in cur.fetchall()]
+
+    if not dates:
+        return 0
+
+    today = datetime.now(timezone.utc).date()
+    latest = datetime.strptime(dates[0], "%Y-%m-%d").date()
+    if (today - latest).days > 1:
+        return 0
+
+    streak = 0
+    expected = latest
+    for d_str in dates:
+        d = datetime.strptime(d_str, "%Y-%m-%d").date()
+        if d == expected:
+            streak += 1
+            expected = expected - timedelta(days=1)
+        else:
+            break
+    return streak
+
+
 def get_user_stats(user_id: int) -> dict:
-    """Return synced Personal Bests per mode and completed run count for a user."""
+    """Return synced Personal Bests per mode, run count, and daily streak for a user."""
     p = _ph()
     with get_conn() as conn:
         cur = conn.cursor()
@@ -285,7 +322,25 @@ def get_user_stats(user_id: int) -> dict:
         key = f"{row['mode']}-{row['mode_value']}"
         pbs[key] = round(float(row["best_wpm"]))
         total_runs += int(row["cnt"])
-    return {"pbs": pbs, "runs": total_runs}
+    return {"pbs": pbs, "runs": total_runs, "daily_streak": get_user_daily_streak(user_id)}
+
+
+def get_user_history(user_id: int, limit: int = 25) -> list[dict]:
+    """Return recent completed tests for a signed-in user."""
+    p = _ph()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f"""
+            SELECT wpm, raw_wpm, accuracy, mode, mode_value, duration_seconds, recorded_at
+            FROM scores
+            WHERE user_id = {p}
+            ORDER BY id DESC
+            LIMIT {p}
+            """,
+            (user_id, limit),
+        )
+        return _rows_to_dicts(cur, cur.fetchall())
 
 
 # --- Scores, Global Leaderboard & Friend Rooms ---

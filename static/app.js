@@ -9,8 +9,11 @@
     confidence: "velocitype_confidence",
     keyboard: "velocitype_keyboard",
     ghost: "velocitype_ghost",
+    difficulty: "velocitype_difficulty",
+    suddenDeath: "velocitype_sudden_death",
     pbs: "velocitype_pbs",
     runs: "velocitype_runs",
+    streak: "velocitype_streak",
     customText: "velocitype_custom_text",
     playerName: "velocitype_player_name",
     roomCode: "velocitype_room_code",
@@ -40,6 +43,8 @@
     punctuation: false,
     numbers: false,
     confidenceMode: false,
+    suddenDeath: false,
+    difficulty: "standard",
     showKeyboard: true,
     caretStyle: "line",
     ghostSetting: "0",
@@ -75,6 +80,7 @@
     drawerOpen: false,
     activeRankTab: "global",
     roomPollId: null,
+    roomWs: null,
     tabPressed: false,
   };
 
@@ -102,8 +108,14 @@
     virtualKeyboard: document.getElementById("virtual-keyboard"),
     confidenceToggle: document.getElementById("confidence-toggle"),
     confidenceState: document.getElementById("confidence-state"),
+    suddenDeathToggle: document.getElementById("sudden-death-toggle"),
+    suddenDeathState: document.getElementById("sudden-death-state"),
+    difficultySelect: document.getElementById("difficulty-select"),
     ghostPaceSelect: document.getElementById("ghost-pace-select"),
     caretStyleSelect: document.getElementById("caret-style-select"),
+    liveRaceBar: document.getElementById("live-race-bar"),
+    liveRaceCode: document.getElementById("live-race-code"),
+    liveRacePlayers: document.getElementById("live-race-players"),
     themeSwatches: document.getElementById("theme-swatches"),
     customTextPanel: document.getElementById("custom-text-panel"),
     customTextInput: document.getElementById("custom-text-input"),
@@ -120,6 +132,9 @@
     activeRoomPill: document.getElementById("active-room-pill"),
     globalTabPanel: document.getElementById("global-tab-panel"),
     friendsTabPanel: document.getElementById("friends-tab-panel"),
+    historyTabPanel: document.getElementById("history-tab-panel"),
+    historySparkline: document.getElementById("history-sparkline"),
+    myHistoryList: document.getElementById("my-history-list"),
     lbScopeSelect: document.getElementById("lb-scope-select"),
     lbModeSelect: document.getElementById("lb-mode-select"),
     lbRefreshBtn: document.getElementById("lb-refresh-btn"),
@@ -155,6 +170,7 @@
     sideModePb: document.getElementById("side-mode-pb"),
     sideAllPb: document.getElementById("side-all-pb"),
     sideRuns: document.getElementById("side-runs"),
+    sideStreak: document.getElementById("side-streak"),
     liveSparkline: document.getElementById("live-sparkline"),
     weakKeysList: document.getElementById("weak-keys-list"),
     practiceWeakBtn: document.getElementById("practice-weak-btn"),
@@ -165,6 +181,7 @@
     resAcc: document.getElementById("res-acc"),
     resRaw: document.getElementById("res-raw"),
     resChars: document.getElementById("res-chars"),
+    resConsistency: document.getElementById("res-consistency"),
     resPb: document.getElementById("res-pb"),
     resTime: document.getElementById("res-time"),
     rankBadge: document.getElementById("rank-badge"),
@@ -196,6 +213,14 @@
     const savedConfidence = localStorage.getItem(STORAGE_KEYS.confidence);
     state.confidenceMode = savedConfidence === "true";
     updateConfidenceUI();
+
+    const savedSudden = localStorage.getItem(STORAGE_KEYS.suddenDeath);
+    state.suddenDeath = savedSudden === "true";
+    updateSuddenDeathUI();
+
+    const savedDiff = localStorage.getItem(STORAGE_KEYS.difficulty) || "standard";
+    state.difficulty = savedDiff;
+    el.difficultySelect.value = savedDiff;
 
     const savedKeyboard = localStorage.getItem(STORAGE_KEYS.keyboard);
     state.showKeyboard = savedKeyboard === null ? true : savedKeyboard === "true";
@@ -241,6 +266,11 @@
   function updateConfidenceUI() {
     el.confidenceState.textContent = state.confidenceMode ? "ON" : "OFF";
     el.confidenceToggle.classList.toggle("active", state.confidenceMode);
+  }
+
+  function updateSuddenDeathUI() {
+    el.suddenDeathState.textContent = state.suddenDeath ? "ON" : "OFF";
+    el.suddenDeathToggle.classList.toggle("active", state.suddenDeath);
   }
 
   function updateKeyboardUI() {
@@ -320,6 +350,7 @@
       numbers: String(state.numbers),
       language: state.codeLang,
       focus: state.focusChars,
+      difficulty: state.difficulty,
     });
 
     try {
@@ -351,6 +382,7 @@
         count: "50",
         punctuation: String(state.punctuation),
         numbers: String(state.numbers),
+        difficulty: state.difficulty,
       });
       const response = await fetch(`/api/words?${params.toString()}`);
       if (!response.ok) return;
@@ -592,6 +624,16 @@
     return { wpm, rawWpm, accuracy, ...stats };
   }
 
+  function calculateConsistency() {
+    const vals = state.wpmTimeline.map((p) => p.wpm);
+    if (vals.length < 2) return 100;
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    if (mean <= 0) return 100;
+    const variance = vals.reduce((sum, v) => sum + (v - mean) ** 2, 0) / vals.length;
+    const cv = Math.sqrt(variance) / mean;
+    return Math.max(0, Math.min(100, Math.round((1 - cv) * 100)));
+  }
+
   function getSpeedRank(wpm) {
     if (wpm >= 110) return "Supersonic Bolt";
     if (wpm >= 80) return "Apex Raptor";
@@ -696,11 +738,21 @@
       const pct = state.words.length ? (state.wordIndex / state.words.length) * 100 : 0;
       el.progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
     }
+
+    if (state.started && !state.finished && state.roomCode) {
+      const pct = state.mode === "time"
+        ? ((state.modeValue - state.timeLeft) / state.modeValue) * 100
+        : state.words.length
+        ? (state.wordIndex / state.words.length) * 100
+        : 0;
+      sendRoomLiveUpdate(metrics.wpm, Math.round(pct), false);
+    }
   }
 
   function updateProfilePanel() {
     const pbs = JSON.parse(localStorage.getItem(STORAGE_KEYS.pbs) || "{}");
     const runs = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0");
+    const streak = Number(localStorage.getItem(STORAGE_KEYS.streak) || "0");
     const modeKey = `${state.mode}-${state.modeValue}`;
     const modeBest = pbs[modeKey];
     const values = Object.values(pbs);
@@ -709,6 +761,7 @@
     el.sideModePb.textContent = modeBest !== undefined ? `${modeBest} wpm` : "—";
     el.sideAllPb.textContent = allBest !== null ? `${allBest} wpm` : "—";
     el.sideRuns.textContent = String(runs);
+    el.sideStreak.textContent = `${streak}d`;
     el.sideRank.textContent = allBest !== null ? getSpeedRank(allBest) : "Hatchling";
     el.pbFooter.textContent = allBest !== null ? `Best WPM: ${allBest}` : "Best WPM: —";
   }
@@ -786,10 +839,13 @@
     const runs = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0") + 1;
     localStorage.setItem(STORAGE_KEYS.runs, String(runs));
 
+    const consistency = calculateConsistency();
+
     el.resWpm.textContent = String(metrics.wpm);
     el.resAcc.textContent = `${metrics.accuracy}%`;
     el.resRaw.textContent = String(metrics.rawWpm);
     el.resChars.textContent = `${metrics.correctChars} / ${metrics.incorrectChars} / ${metrics.extraChars} / ${metrics.missedChars}`;
+    el.resConsistency.textContent = `${consistency}%`;
     el.resPb.textContent = `${Math.max(prevPb, metrics.wpm)} wpm`;
     el.resTime.textContent = `${Math.round(durationSeconds)}s`;
     el.rankBadge.textContent = getSpeedRank(metrics.wpm);
@@ -815,11 +871,14 @@
       wpm: metrics.wpm,
       rawWpm: metrics.rawWpm,
       accuracy: metrics.accuracy,
+      consistency,
       rank: getSpeedRank(metrics.wpm),
       modeLabel: el.resultsModeLabel.textContent,
       durationSeconds: Math.round(durationSeconds),
       isNewPb,
     };
+
+    sendRoomLiveUpdate(metrics.wpm, 100, true);
 
     updateProfilePanel();
     drawSparkline();
@@ -844,9 +903,15 @@
           missed_chars: metrics.missedChars,
         }),
       });
+      const savedData = await res.json().catch(() => ({}));
+      if (typeof savedData.daily_streak === "number" && state.user) {
+        localStorage.setItem(STORAGE_KEYS.streak, String(savedData.daily_streak));
+        updateProfilePanel();
+      }
       if (state.drawerOpen) {
         if (state.activeRankTab === "global") loadGlobalLeaderboard();
-        else if (state.roomCode) loadRoomLeaderboard();
+        else if (state.activeRankTab === "friends" && state.roomCode) loadRoomLeaderboard();
+        else if (state.activeRankTab === "history") loadMyHistory();
       }
     } catch {
       // Offline or rate-limited fallback silently ignored
@@ -1063,6 +1128,11 @@
       positionCaret();
       updateLiveHUD();
 
+      if (state.suddenDeath && !isCorrect) {
+        finishTest();
+        return;
+      }
+
       if (
         state.mode !== "time" &&
         state.wordIndex === state.words.length - 1 &&
@@ -1195,20 +1265,22 @@
     ctx.fillStyle = muted;
     ctx.font = "500 14px JetBrains Mono, monospace";
     ctx.fillText("WPM", 54, 155);
-    ctx.fillText("ACCURACY", 220, 155);
-    ctx.fillText("RAW WPM", 410, 155);
-    ctx.fillText("TIME", 570, 155);
+    ctx.fillText("ACCURACY", 195, 155);
+    ctx.fillText("CONSISTENCY", 360, 155);
+    ctx.fillText("RAW WPM", 535, 155);
+    ctx.fillText("TIME", 685, 155);
 
     ctx.fillStyle = accent;
-    ctx.font = "700 62px JetBrains Mono, monospace";
+    ctx.font = "700 60px JetBrains Mono, monospace";
     ctx.fillText(String(state.lastResult.wpm), 54, 218);
 
     ctx.fillStyle = text;
-    ctx.fillText(`${state.lastResult.accuracy}%`, 220, 218);
+    ctx.fillText(`${state.lastResult.accuracy}%`, 195, 218);
 
-    ctx.font = "600 36px JetBrains Mono, monospace";
-    ctx.fillText(String(state.lastResult.rawWpm), 410, 206);
-    ctx.fillText(`${state.lastResult.durationSeconds}s`, 570, 206);
+    ctx.font = "600 34px JetBrains Mono, monospace";
+    ctx.fillText(`${state.lastResult.consistency}%`, 360, 206);
+    ctx.fillText(String(state.lastResult.rawWpm), 535, 206);
+    ctx.fillText(`${state.lastResult.durationSeconds}s`, 685, 206);
 
     // Mini progression line at bottom
     const pts = state.wpmTimeline;
@@ -1309,6 +1381,19 @@
     localStorage.setItem(STORAGE_KEYS.confidence, String(state.confidenceMode));
     updateConfidenceUI();
     el.typingBox.focus();
+  });
+
+  el.suddenDeathToggle.addEventListener("click", () => {
+    state.suddenDeath = !state.suddenDeath;
+    localStorage.setItem(STORAGE_KEYS.suddenDeath, String(state.suddenDeath));
+    updateSuddenDeathUI();
+    el.typingBox.focus();
+  });
+
+  el.difficultySelect.addEventListener("change", (e) => {
+    state.difficulty = e.target.value;
+    localStorage.setItem(STORAGE_KEYS.difficulty, state.difficulty);
+    resetTest();
   });
 
   el.ghostPaceSelect.addEventListener("change", (e) => {
@@ -1454,10 +1539,68 @@
     const inRoom = Boolean(state.roomCode);
     el.roomStatusBar.classList.toggle("hidden", !inRoom);
     el.activeRoomPill.classList.toggle("hidden", !inRoom);
+    el.liveRaceBar.classList.toggle("hidden", !inRoom);
     if (inRoom) {
       el.roomCodeDisplay.textContent = state.roomCode;
       el.activeRoomPill.textContent = state.roomCode;
+      el.liveRaceCode.textContent = state.roomCode;
     }
+  }
+
+  function connectRoomWs(code) {
+    disconnectRoomWs();
+    if (!code) return;
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${window.location.host}/ws/rooms/${encodeURIComponent(code)}`);
+    state.roomWs = ws;
+
+    ws.addEventListener("open", () => {
+      sendRoomLiveUpdate(0, 0, false);
+    });
+
+    ws.addEventListener("message", (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        renderLiveRacePlayers(data.players || []);
+      } catch {
+        // Ignore malformed messages
+      }
+    });
+  }
+
+  function disconnectRoomWs() {
+    if (state.roomWs) {
+      try {
+        state.roomWs.close();
+      } catch {
+        // Ignore
+      }
+      state.roomWs = null;
+    }
+    el.liveRacePlayers.innerHTML = "";
+  }
+
+  function sendRoomLiveUpdate(wpm, progress, finished) {
+    if (!state.roomWs || state.roomWs.readyState !== WebSocket.OPEN) return;
+    const name = state.user ? state.user.username : state.playerName || "Guest";
+    state.roomWs.send(JSON.stringify({ name, wpm, progress, finished }));
+  }
+
+  function renderLiveRacePlayers(players) {
+    if (!players.length) {
+      el.liveRacePlayers.innerHTML = `<span class="empty-note">Waiting for players...</span>`;
+      return;
+    }
+    el.liveRacePlayers.innerHTML = players
+      .map(
+        (p) => `
+        <div class="race-player-row">
+          <span class="race-player-name">${escapeHtml(p.name)}</span>
+          <div class="race-track"><div class="race-fill" style="width:${p.progress}%"></div></div>
+          <span class="race-wpm">${p.wpm} wpm</span>
+        </div>`
+      )
+      .join("");
   }
 
   async function joinRoomByCode(code, openTab = true) {
@@ -1475,6 +1618,7 @@
       url.searchParams.set("room", clean);
       window.history.replaceState({}, "", url.toString());
       updateRoomUI();
+      connectRoomWs(clean);
       if (openTab) switchRankTab("friends");
       loadRoomLeaderboard();
     } catch {
@@ -1488,8 +1632,67 @@
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
     window.history.replaceState({}, "", url.toString());
+    disconnectRoomWs();
     updateRoomUI();
     el.roomLbList.innerHTML = `<p class="empty-note">Create a room or enter a friend's code to race together.</p>`;
+  }
+
+  async function loadMyHistory() {
+    try {
+      const res = await fetch("/api/results?limit=20");
+      if (!res.ok) throw new Error("Failed");
+      const data = await res.json();
+      const rows = data.results || [];
+      drawHistorySparkline(rows);
+      if (!rows.length) {
+        el.myHistoryList.innerHTML = `<p class="empty-note">No saved runs yet. Complete a test to track your progress!</p>`;
+        return;
+      }
+      el.myHistoryList.innerHTML = rows
+        .map(
+          (r) => `
+          <div class="history-row">
+            <span class="history-mode">${escapeHtml(r.mode)} ${r.mode === "quote" || r.mode === "daily" ? "" : r.mode_value}</span>
+            <span class="lb-wpm">${Math.round(r.wpm)} wpm</span>
+            <span class="lb-acc">${Math.round(r.accuracy)}%</span>
+            <span class="rail-sub">${Math.round(r.duration_seconds)}s</span>
+          </div>`
+        )
+        .join("");
+    } catch {
+      el.myHistoryList.innerHTML = `<p class="empty-note">Could not load history.</p>`;
+    }
+  }
+
+  function drawHistorySparkline(rows) {
+    const canvas = el.historySparkline;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.clientWidth || 360;
+    const height = 78;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    if (!rows.length) return;
+    const points = [...rows].reverse().map((r) => Number(r.wpm));
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--accent").trim() || "#38bdf8";
+    const maxWpm = Math.max(40, ...points) + 10;
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    points.forEach((wpm, idx) => {
+      const x = points.length === 1 ? width / 2 : (idx / (points.length - 1)) * (width - 16) + 8;
+      const y = height - 10 - (wpm / maxWpm) * (height - 20);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
   }
 
   function switchRankTab(tabName) {
@@ -1499,10 +1702,13 @@
     });
     el.globalTabPanel.classList.toggle("hidden", tabName !== "global");
     el.friendsTabPanel.classList.toggle("hidden", tabName !== "friends");
+    el.historyTabPanel.classList.toggle("hidden", tabName !== "history");
 
     clearInterval(state.roomPollId);
     if (tabName === "global") {
       loadGlobalLeaderboard();
+    } else if (tabName === "history") {
+      loadMyHistory();
     } else if (state.roomCode && state.drawerOpen) {
       loadRoomLeaderboard();
       state.roomPollId = setInterval(loadRoomLeaderboard, 5000);
@@ -1559,6 +1765,10 @@
 
       const localRuns = Number(localStorage.getItem(STORAGE_KEYS.runs) || "0");
       localStorage.setItem(STORAGE_KEYS.runs, String(Math.max(localRuns, stats.runs || 0)));
+      localStorage.setItem(STORAGE_KEYS.streak, String(stats.daily_streak || 0));
+      updateProfilePanel();
+    } else if (!isLoggedIn) {
+      localStorage.setItem(STORAGE_KEYS.streak, "0");
       updateProfilePanel();
     }
   }
@@ -1677,9 +1887,15 @@
       el.authPwToggle.textContent = "Show";
       applyAccountState(data.user, data.stats);
       closeAuthModal();
+      const savedData = await res.json().catch(() => ({}));
+      if (typeof savedData.daily_streak === "number" && state.user) {
+        localStorage.setItem(STORAGE_KEYS.streak, String(savedData.daily_streak));
+        updateProfilePanel();
+      }
       if (state.drawerOpen) {
         if (state.activeRankTab === "global") loadGlobalLeaderboard();
-        else if (state.roomCode) loadRoomLeaderboard();
+        else if (state.activeRankTab === "friends" && state.roomCode) loadRoomLeaderboard();
+        else if (state.activeRankTab === "history") loadMyHistory();
       }
     } catch {
       showAuthError("Network error. Please try again.");

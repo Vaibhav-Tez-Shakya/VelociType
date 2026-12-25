@@ -8,7 +8,7 @@ import re
 import secrets
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -27,6 +27,8 @@ from app.db import (
     get_room_leaderboard,
     get_session_results,
     get_user_by_token,
+    get_user_daily_streak,
+    get_user_history,
     get_user_stats,
     init_db,
     insert_score,
@@ -123,7 +125,7 @@ async def register(request: Request, response: Response, payload: AuthCredential
 
     token = create_auth_session(user["id"])
     _set_auth_cookie(response, token)
-    return {"user": user, "stats": {"pbs": {}, "runs": 0}}
+    return {"user": user, "stats": {"pbs": {}, "runs": 0, "daily_streak": 0}}
 
 
 @app.post("/api/auth/login")
@@ -168,6 +170,7 @@ async def fetch_words(
     numbers: bool = Query(default=False),
     language: Literal["python", "javascript", "html", "cpp"] = Query(default="python"),
     focus: str = Query(default="", max_length=12),
+    difficulty: Literal["standard", "hard"] = Query(default="standard"),
 ) -> dict:
     """Return randomized words, quotes, code snippets, daily seed, or weak-key drills."""
     return get_test_payload(
@@ -177,6 +180,7 @@ async def fetch_words(
         numbers=numbers,
         language=language,
         focus_chars=focus,
+        difficulty=difficulty,
     )
 
 
@@ -218,13 +222,17 @@ async def submit_result(
         extra_chars=payload.extra_chars,
         missed_chars=payload.missed_chars,
     )
-    return {"saved": True, "result": entry}
+    daily_streak = get_user_daily_streak(user["id"]) if user else 0
+    return {"saved": True, "result": entry, "daily_streak": daily_streak}
 
 
 @app.get("/api/results")
 @limiter.limit("60/minute")
-async def list_results(request: Request, limit: int = Query(default=15, ge=1, le=50)) -> dict:
-    """Return recent test results for the caller's session only."""
+async def list_results(request: Request, limit: int = Query(default=20, ge=1, le=50)) -> dict:
+    """Return recent test results for the signed-in user or caller's session."""
+    user = get_user_by_token(request.cookies.get(AUTH_COOKIE))
+    if user:
+        return {"results": get_user_history(user["id"], limit=limit)}
     session_id = request.cookies.get(SESSION_COOKIE)
     if not session_id:
         return {"results": []}
@@ -274,6 +282,63 @@ async def fetch_friend_room(request: Request, code: str) -> dict:
         user_id=user["id"] if user else None,
     )
     return {"room": room, **board}
+
+
+# --- Real-Time Friend Room WebSocket Hub ---
+LIVE_ROOMS: dict[str, dict[WebSocket, dict]] = {}
+
+
+async def _broadcast_room_state(code: str) -> None:
+    room_conns = LIVE_ROOMS.get(code)
+    if not room_conns:
+        return
+    players = sorted(
+        room_conns.values(),
+        key=lambda p: (p.get("progress", 0), p.get("wpm", 0)),
+        reverse=True,
+    )
+    payload = {"players": players}
+    dead: list[WebSocket] = []
+    for ws in list(room_conns.keys()):
+        try:
+            await ws.send_json(payload)
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        room_conns.pop(ws, None)
+
+
+@app.websocket("/ws/rooms/{code}")
+async def room_live_ws(websocket: WebSocket, code: str):
+    """WebSocket endpoint for real-time Friend Room progress & WPM racing."""
+    clean_code = code.strip().upper()[:16]
+    if not get_room(clean_code):
+        await websocket.close(code=4004)
+        return
+
+    await websocket.accept()
+    bucket = LIVE_ROOMS.setdefault(clean_code, {})
+    bucket[websocket] = {"name": "Player", "wpm": 0, "progress": 0, "finished": False}
+    await _broadcast_room_state(clean_code)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            bucket[websocket] = {
+                "name": str(data.get("name", "Player"))[:24],
+                "wpm": max(0, min(int(data.get("wpm", 0)), 300)),
+                "progress": max(0, min(int(data.get("progress", 0)), 100)),
+                "finished": bool(data.get("finished", False)),
+            }
+            await _broadcast_room_state(clean_code)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        bucket.pop(websocket, None)
+        if not bucket:
+            LIVE_ROOMS.pop(clean_code, None)
+        else:
+            await _broadcast_room_state(clean_code)
 
 
 if STATIC_DIR.exists():

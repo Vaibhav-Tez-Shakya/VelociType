@@ -39,6 +39,30 @@ COMMON_WORDS: tuple[str, ...] = (
     "quick", "zebra", "oxygen", "quartz", "puzzle", "jockey", "vortex", "kiosk", "pixel", "matrix",
 )
 
+HARD_WORDS: tuple[str, ...] = (
+    "algorithm", "architecture", "asynchronous", "authentication", "benchmark",
+    "bibliography", "bureaucracy", "calibration", "camouflage", "chronology",
+    "circumstance", "collaboration", "compatibility", "comprehensive", "configuration",
+    "consequence", "consistency", "cryptography", "cybersecurity", "decomposition",
+    "determination", "development", "differentiate", "distribution", "efficiency",
+    "encapsulation", "environment", "equilibrium", "exaggeration", "extraordinary",
+    "fluctuation", "fundamental", "hemisphere", "hierarchical", "hypothetical",
+    "illustration", "implementation", "inaccessible", "independent", "infrastructure",
+    "initialization", "instantaneous", "intellectual", "interference", "interpretation",
+    "juxtaposition", "kaleidoscope", "knowledgeable", "labyrinth", "maintenance",
+    "manifestation", "measurement", "methodology", "meticulous", "microprocessor",
+    "mischievous", "momentum", "multithreading", "neighborhood", "nevertheless",
+    "observation", "occasionally", "optimization", "orchestration", "paradoxical",
+    "parallelism", "parliament", "performance", "perseverance", "perspective",
+    "phenomenon", "philosophical", "polymorphism", "prerequisite", "probability",
+    "productivity", "programming", "proportion", "psychology", "questionnaire",
+    "recommendation", "refrigerator", "rehabilitation", "reliability", "representative",
+    "responsibility", "rhythmically", "significance", "simultaneous", "sophisticated",
+    "specification", "spontaneous", "sustainability", "synchronization", "temperature",
+    "theoretical", "throughout", "transparency", "unanimous", "unbelievable",
+    "understanding", "unprecedented", "verification", "vulnerability", "wavelength",
+)
+
 QUOTES: tuple[dict[str, str], ...] = (
     {
         "text": "The only way to do great work is to love what you do. If you haven't found it yet, keep looking and don't settle.",
@@ -98,16 +122,18 @@ def generate_words(
     numbers: bool = False,
     seed: str | None = None,
     focus_chars: str = "",
+    difficulty: Literal["standard", "hard"] = "standard",
 ) -> list[str]:
-    """Generate a list of words with optional punctuation, numbers, seed, or weak-key focus."""
+    """Generate a list of words with optional punctuation, numbers, seed, weak-key focus, or difficulty."""
     rng = random.Random(seed) if seed is not None else random
     words: list[str] = []
     capitalize_next = punctuation
 
     clean_focus = {ch.lower() for ch in focus_chars if ch.isalnum()}
-    pool: tuple[str, ...] = COMMON_WORDS
+    base_pool: tuple[str, ...] = HARD_WORDS if difficulty == "hard" else COMMON_WORDS
+    pool: tuple[str, ...] = base_pool
     if clean_focus:
-        focused = tuple(w for w in COMMON_WORDS if any(c in w for c in clean_focus))
+        focused = tuple(w for w in base_pool if any(c in w for c in clean_focus))
         if focused:
             pool = focused
 
@@ -142,6 +168,7 @@ def get_test_payload(
     numbers: bool = False,
     language: Literal["python", "javascript", "html", "cpp"] = "python",
     focus_chars: str = "",
+    difficulty: Literal["standard", "hard"] = "standard",
 ) -> dict:
     """Build the response payload for /api/words."""
     if mode == "quote":
@@ -182,6 +209,7 @@ def get_test_payload(
                 punctuation=punctuation,
                 numbers=numbers,
                 focus_chars=focus_chars,
+                difficulty=difficulty,
             ),
             "source": f"Focus: {', '.join(sorted({c.upper() for c in focus_chars if c.isalnum()})) or 'Mixed'}",
         }
@@ -193,6 +221,7 @@ def get_test_payload(
             count=clamped_count,
             punctuation=punctuation,
             numbers=numbers,
+            difficulty=difficulty,
         ),
         "source": None,
     }
