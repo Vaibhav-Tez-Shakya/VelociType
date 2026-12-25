@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -519,24 +519,27 @@
       <button class="drawer-tab" type="button" data-auth-tab="register">Create Account</button>
     </div>
 
-    <form id="auth-form" class="auth-form">
+    <form id="auth-form" class="auth-form" novalidate>
       <div class="auth-field">
         <label for="auth-username">Username</label>
-        <input id="auth-username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required autocomplete="username" placeholder="e.g. apex_raptor" />
+        <input id="auth-username" type="text" maxlength="20" autocomplete="username" placeholder="e.g. apex_raptor" />
       </div>
 
       <div class="auth-field">
         <label for="auth-password">Password</label>
-        <input id="auth-password" type="password" minlength="6" maxlength="72" required autocomplete="current-password" placeholder="At least 6 characters" />
+        <div class="password-wrap">
+          <input id="auth-password" type="password" maxlength="72" autocomplete="current-password" placeholder="At least 6 characters" />
+          <button id="auth-pw-toggle" class="pw-toggle-btn" type="button" title="Show or hide password">Show</button>
+        </div>
       </div>
 
-      <p id="auth-error" class="auth-error hidden" role="alert"></p>
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
 
       <button id="auth-submit-btn" class="primary-btn" type="submit">Sign In</button>
       <p class="auth-hint">Sign in to claim a unique handle on Global Rankings and sync Personal Bests across devices.</p>
     </form>
   </div>
 
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

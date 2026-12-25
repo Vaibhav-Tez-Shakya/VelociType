@@ -146,6 +146,7 @@
     authForm: document.getElementById("auth-form"),
     authUsername: document.getElementById("auth-username"),
     authPassword: document.getElementById("auth-password"),
+    authPwToggle: document.getElementById("auth-pw-toggle"),
     authError: document.getElementById("auth-error"),
     authSubmitBtn: document.getElementById("auth-submit-btn"),
     settingsToggleBtn: document.getElementById("settings-toggle-btn"),
@@ -1593,11 +1594,51 @@
     btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
   });
 
+  function showAuthError(msg) {
+    el.authError.textContent = msg;
+    el.authError.classList.remove("hidden", "shake");
+    void el.authError.offsetWidth;
+    el.authError.classList.add("shake");
+  }
+
+  function clearAuthError() {
+    el.authError.classList.add("hidden");
+    el.authError.textContent = "";
+  }
+
+  el.authPwToggle.addEventListener("click", () => {
+    const isHidden = el.authPassword.type === "password";
+    el.authPassword.type = isHidden ? "text" : "password";
+    el.authPwToggle.textContent = isHidden ? "Hide" : "Show";
+    el.authPassword.focus();
+  });
+
+  let authSubmitting = false;
+
   el.authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    el.authError.classList.add("hidden");
+    if (authSubmitting) return;
+
     const username = el.authUsername.value.trim();
     const password = el.authPassword.value;
+
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+      showAuthError("Username must be 3-20 characters (letters, numbers, or _).");
+      el.authUsername.focus();
+      return;
+    }
+    if (password.length < 6) {
+      showAuthError("Password must be at least 6 characters.");
+      el.authPassword.focus();
+      return;
+    }
+
+    clearAuthError();
+    authSubmitting = true;
+    el.authSubmitBtn.disabled = true;
+    el.authSubmitBtn.textContent =
+      state.authMode === "register" ? "Creating account..." : "Signing in...";
+
     const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
 
     try {
@@ -1606,13 +1647,14 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        el.authError.textContent = data.detail || "Authentication failed.";
-        el.authError.classList.remove("hidden");
+        showAuthError(data.detail || "Invalid username or password.");
         return;
       }
       el.authPassword.value = "";
+      el.authPassword.type = "password";
+      el.authPwToggle.textContent = "Show";
       applyAccountState(data.user, data.stats);
       closeAuthModal();
       if (state.drawerOpen) {
@@ -1620,8 +1662,12 @@
         else if (state.roomCode) loadRoomLeaderboard();
       }
     } catch {
-      el.authError.textContent = "Network error. Please try again.";
-      el.authError.classList.remove("hidden");
+      showAuthError("Network error. Please try again.");
+    } finally {
+      authSubmitting = false;
+      el.authSubmitBtn.disabled = false;
+      el.authSubmitBtn.textContent =
+        state.authMode === "register" ? "Create Account" : "Sign In";
     }
   });
 
