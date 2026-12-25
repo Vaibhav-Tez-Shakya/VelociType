@@ -1374,18 +1374,32 @@
       container.innerHTML = `<p class="empty-note">${emptyMsg}</p>`;
       return;
     }
-    container.innerHTML = entries
-      .map(
-        (row) => `
+    const headerHtml = `
+      <div class="lb-header">
+        <span>#</span>
+        <span>Player</span>
+        <span>Speed</span>
+        <span>Acc</span>
+        <span></span>
+      </div>`;
+    const rowsHtml = entries
+      .map((row) => {
+        const initial = escapeHtml((row.player_name || "?").trim().charAt(0).toUpperCase() || "?");
+        return `
         <div class="lb-row ${row.is_me ? "is-me" : ""} ${row.rank <= 3 ? `podium-${row.rank}` : ""}">
           <span class="lb-rank">#${row.rank}</span>
-          <span class="lb-name">${escapeHtml(row.player_name)}${row.verified ? '<span class="verified-mark" title="Verified account">✓</span>' : ""}</span>
+          <div class="lb-player">
+            <span class="lb-avatar">${initial}</span>
+            <span class="lb-name">${escapeHtml(row.player_name)}</span>
+            ${row.verified ? '<span class="verified-mark" title="Verified account">✓</span>' : ""}
+          </div>
           <span class="lb-wpm">${row.wpm} wpm</span>
           <span class="lb-acc">${row.accuracy}%</span>
           <button class="race-btn" type="button" data-race-wpm="${row.wpm}">Race</button>
-        </div>`
-      )
+        </div>`;
+      })
       .join("");
+    container.innerHTML = headerHtml + rowsHtml;
   }
 
   async function loadGlobalLeaderboard() {
