@@ -148,6 +148,8 @@
     authPassword: document.getElementById("auth-password"),
     authError: document.getElementById("auth-error"),
     authSubmitBtn: document.getElementById("auth-submit-btn"),
+    settingsToggleBtn: document.getElementById("settings-toggle-btn"),
+    settingsPopover: document.getElementById("settings-popover"),
     sideRank: document.getElementById("side-rank"),
     sideModePb: document.getElementById("side-mode-pb"),
     sideAllPb: document.getElementById("side-all-pb"),
@@ -1633,6 +1635,25 @@
     if (state.drawerOpen) {
       if (state.activeRankTab === "global") loadGlobalLeaderboard();
       else if (state.roomCode) loadRoomLeaderboard();
+    }
+  });
+
+  el.settingsToggleBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = el.settingsPopover.classList.toggle("hidden");
+    el.settingsToggleBtn.classList.toggle("active", !isHidden);
+    el.settingsToggleBtn.setAttribute("aria-expanded", String(!isHidden));
+  });
+
+  document.addEventListener("click", (e) => {
+    if (
+      !el.settingsPopover.classList.contains("hidden") &&
+      !el.settingsPopover.contains(e.target) &&
+      !el.settingsToggleBtn.contains(e.target)
+    ) {
+      el.settingsPopover.classList.add("hidden");
+      el.settingsToggleBtn.classList.remove("active");
+      el.settingsToggleBtn.setAttribute("aria-expanded", "false");
     }
   });
 

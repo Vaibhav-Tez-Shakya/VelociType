@@ -209,13 +209,15 @@ body.theme-switching .app-shell {
   gap: 24px;
 }
 
-/* Top Navigation */
+/* Top Navigation with Subtle Hairline */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
   flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
   transition: opacity 0.25s ease;
 }
 
@@ -727,16 +729,106 @@ body.theme-switching .app-shell {
   color: var(--muted);
 }
 
+/* Flush Console Bar Above Typing Arena */
+.console-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  transition: opacity 0.25s ease;
+}
+
+.console-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 4px 6px;
+  box-shadow: inset 0 1px 0 var(--key-highlight),
+    0 3px 0 var(--key-skirt),
+    0 8px 18px rgba(0, 0, 0, 0.18);
+}
+
+.settings-wrap {
+  position: relative;
+}
+
+.settings-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 268px;
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: inset 0 1px 0 var(--key-highlight),
+    0 6px 0 var(--key-skirt),
+    0 18px 36px rgba(0, 0, 0, 0.42);
+  z-index: 30;
+}
+
+.pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pop-label {
+  font-size: 0.76rem;
+  color: var(--sub);
+}
+
+.pop-select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.arena-subpills {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px 5px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme="paper"] .arena-subpills {
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.07);
+}
+
 /* Focus Dimming During Typing */
 body.is-typing .topbar,
-body.is-typing .mode-bar,
+body.is-typing .console-bar,
 body.is-typing .side-panel,
 body.is-typing .footer {
   opacity: 0.28;
 }
 
 body.is-typing .topbar:hover,
-body.is-typing .mode-bar:hover,
+body.is-typing .console-bar:hover,
 body.is-typing .side-panel:hover {
   opacity: 1;
 }

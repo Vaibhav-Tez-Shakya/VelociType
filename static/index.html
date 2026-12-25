@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=11" />
+  <link rel="stylesheet" href="/static/styles.css?v=12" />
 </head>
 <body>
   <div class="app-shell">
@@ -40,46 +40,8 @@
         <span class="brand-name">Veloci<span class="brand-accent">Type</span></span>
       </button>
 
-      <!-- Right Hardware Control Dock -->
+      <!-- Right Global Navigation Dock -->
       <div class="topbar-actions control-dock">
-        <button id="keyboard-toggle" class="dock-btn active" type="button" title="Toggle on-screen keyboard">
-          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2" y="6" width="20" height="12" rx="2" />
-            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
-          </svg>
-          <span>Keys</span>
-          <span class="led-dot" aria-hidden="true"></span>
-        </button>
-
-        <span class="dock-sep" aria-hidden="true"></span>
-
-        <button id="confidence-toggle" class="dock-btn" type="button" title="Confidence Mode (disable Backspace)">
-          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="3.5" />
-          </svg>
-          <span>Confidence</span>
-          <span id="confidence-state" class="state-dot">OFF</span>
-        </button>
-
-        <span class="dock-sep" aria-hidden="true"></span>
-
-        <label class="dock-btn select-wrap" title="1v1 Ghost Pace Racer">
-          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" />
-          </svg>
-          <select id="ghost-pace-select" aria-label="Ghost racer pace">
-            <option value="0">Ghost: Off</option>
-            <option value="pb">Ghost: PB</option>
-            <option value="60">Ghost: 60</option>
-            <option value="80">Ghost: 80</option>
-            <option value="100">Ghost: 100</option>
-            <option value="120">Ghost: 120</option>
-          </select>
-        </label>
-
-        <span class="dock-sep" aria-hidden="true"></span>
-
         <button id="rankings-toggle-btn" class="dock-btn" type="button" title="Global &amp; Friend Rankings">
           <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
@@ -101,51 +63,8 @@
           </svg>
           <span id="auth-btn-label">Sign In</span>
         </button>
-
-        <span class="dock-sep" aria-hidden="true"></span>
-
-        <label class="dock-btn select-wrap" title="Caret Style">
-          <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <line x1="12" y1="4" x2="12" y2="20" />
-            <line x1="9" y1="4" x2="15" y2="4" />
-            <line x1="9" y1="20" x2="15" y2="20" />
-          </svg>
-          <select id="caret-style-select" aria-label="Caret style">
-            <option value="line">Line |</option>
-            <option value="block">Block █</option>
-            <option value="underline">Underline _</option>
-          </select>
-        </label>
       </div>
     </header>
-
-    <!-- Centered Mode Configuration Bar -->
-    <nav class="mode-bar" id="mode-bar" aria-label="Test configuration">
-      <div class="mode-group" id="modifier-toggles">
-        <button class="mode-btn" type="button" data-modifier="punctuation">@ punct</button>
-        <button class="mode-btn" type="button" data-modifier="numbers"># nums</button>
-      </div>
-
-      <span class="mode-divider" aria-hidden="true"></span>
-
-      <div class="mode-group sliding-group" id="test-mode-group">
-        <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
-        <button class="mode-btn active" type="button" data-mode="time">time</button>
-        <button class="mode-btn" type="button" data-mode="words">words</button>
-        <button class="mode-btn" type="button" data-mode="quote">quote</button>
-        <button class="mode-btn" type="button" data-mode="code">code</button>
-        <button class="mode-btn" type="button" data-mode="daily">daily</button>
-        <button class="mode-btn" type="button" data-mode="custom">custom</button>
-      </div>
-
-      <span class="mode-divider" aria-hidden="true"></span>
-
-      <div class="mode-group" id="mode-values-group">
-        <button class="mode-btn active" type="button" data-value="15">15</button>
-        <button class="mode-btn" type="button" data-value="30">30</button>
-        <button class="mode-btn" type="button" data-value="60">60</button>
-      </div>
-    </nav>
 
     <!-- 3-Column Editorial Workspace -->
     <div class="dashboard-grid">
@@ -209,15 +128,96 @@
       <main class="stage">
         <!-- Active Typing View -->
         <section id="typing-view" class="typing-view">
+          <!-- Flush Console Bar Aligned to Arena Width -->
+          <div class="console-bar">
+            <nav class="mode-bar" id="mode-bar" aria-label="Test configuration">
+              <div class="mode-group" id="modifier-toggles">
+                <button class="mode-btn" type="button" data-modifier="punctuation">@ punct</button>
+                <button class="mode-btn" type="button" data-modifier="numbers"># nums</button>
+              </div>
+
+              <span class="mode-divider" aria-hidden="true"></span>
+
+              <div class="mode-group sliding-group" id="test-mode-group">
+                <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
+                <button class="mode-btn active" type="button" data-mode="time">time</button>
+                <button class="mode-btn" type="button" data-mode="words">words</button>
+                <button class="mode-btn" type="button" data-mode="quote">quote</button>
+                <button class="mode-btn" type="button" data-mode="code">code</button>
+                <button class="mode-btn" type="button" data-mode="daily">daily</button>
+                <button class="mode-btn" type="button" data-mode="custom">custom</button>
+              </div>
+            </nav>
+
+            <div class="console-tools">
+              <button id="keyboard-toggle" class="dock-btn active" type="button" title="Toggle on-screen keyboard">
+                <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+                </svg>
+                <span>Keys</span>
+                <span class="led-dot" aria-hidden="true"></span>
+              </button>
+
+              <span class="dock-sep" aria-hidden="true"></span>
+
+              <div class="settings-wrap">
+                <button id="settings-toggle-btn" class="dock-btn" type="button" aria-expanded="false" title="Typing settings">
+                  <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                  <span>Settings</span>
+                </button>
+
+                <div id="settings-popover" class="settings-popover hidden" role="dialog" aria-label="Typing settings">
+                  <div class="pop-row">
+                    <span class="pop-label">Confidence (no backspace)</span>
+                    <button id="confidence-toggle" class="dock-btn" type="button">
+                      <span id="confidence-state" class="state-dot">OFF</span>
+                    </button>
+                  </div>
+                  <div class="pop-row">
+                    <span class="pop-label">Ghost pace</span>
+                    <select id="ghost-pace-select" class="pop-select" aria-label="Ghost racer pace">
+                      <option value="0">Off</option>
+                      <option value="pb">Personal Best</option>
+                      <option value="60">60 WPM</option>
+                      <option value="80">80 WPM</option>
+                      <option value="100">100 WPM</option>
+                      <option value="120">120 WPM</option>
+                    </select>
+                  </div>
+                  <div class="pop-row">
+                    <span class="pop-label">Caret style</span>
+                    <select id="caret-style-select" class="pop-select" aria-label="Caret style">
+                      <option value="line">Line |</option>
+                      <option value="block">Block █</option>
+                      <option value="underline">Underline _</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="arena-card">
             <div class="progress-track" aria-hidden="true">
               <div id="progress-fill" class="progress-fill"></div>
             </div>
 
             <div class="hud-row">
-              <div class="hud-counter-wrap">
-                <span class="hud-counter" id="hud-counter">15</span>
-                <span class="hud-unit" id="hud-unit">sec</span>
+              <div class="hud-left">
+                <div class="hud-counter-wrap">
+                  <span class="hud-counter" id="hud-counter">15</span>
+                  <span class="hud-unit" id="hud-unit">sec</span>
+                </div>
+
+                <div class="mode-group arena-subpills" id="mode-values-group">
+                  <button class="mode-btn active" type="button" data-value="15">15</button>
+                  <button class="mode-btn" type="button" data-value="30">30</button>
+                  <button class="mode-btn" type="button" data-value="60">60</button>
+                </div>
               </div>
 
               <div class="hud-live-stats">
@@ -537,6 +537,6 @@
     </form>
   </div>
 
-  <script src="/static/app.js?v=11"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>
