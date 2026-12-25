@@ -1,7 +1,8 @@
 <div align="center">
   <img src="static/logo.svg" alt="VelociType Logo" width="84" height="84" />
   <h1>VelociType</h1>
-  <p><strong>Type at apex speed.</strong> A sleek, widescreen typing speed &amp; accuracy arena powered by FastAPI.</p>
+  <p><strong>Type at apex speed.</strong> A 3D mechanical keyboard typing speed &amp; accuracy arena powered by FastAPI.</p>
+  <p><a href="https://velocitype-jvak.onrender.com/"><strong>Live Website: velocitype-jvak.onrender.com</strong></a></p>
 
   <p>
     <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
