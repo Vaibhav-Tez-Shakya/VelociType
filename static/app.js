@@ -134,6 +134,7 @@
     friendsTabPanel: document.getElementById("friends-tab-panel"),
     historyTabPanel: document.getElementById("history-tab-panel"),
     historySparkline: document.getElementById("history-sparkline"),
+    historySummary: document.getElementById("history-summary"),
     myHistoryList: document.getElementById("my-history-list"),
     lbScopeSelect: document.getElementById("lb-scope-select"),
     lbModeSelect: document.getElementById("lb-mode-select"),
@@ -1670,29 +1671,83 @@
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     const width = canvas.clientWidth || 360;
-    const height = 78;
+    const height = 120;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    if (!rows.length) return;
-    const points = [...rows].reverse().map((r) => Number(r.wpm));
+    if (!rows.length) {
+      if (el.historySummary) el.historySummary.textContent = "Avg — • Peak —";
+      return;
+    }
+
+    const points = [...rows].reverse().map((r) => Math.round(Number(r.wpm)));
+    const avg = Math.round(points.reduce((a, b) => a + b, 0) / points.length);
+    const peak = Math.max(...points);
+    if (el.historySummary) {
+      el.historySummary.textContent = `Avg ${avg} wpm • Peak ${peak} wpm`;
+    }
+
     const styles = getComputedStyle(document.documentElement);
     const accent = styles.getPropertyValue("--accent").trim() || "#38bdf8";
-    const maxWpm = Math.max(40, ...points) + 10;
+    const muted = styles.getPropertyValue("--muted").trim() || "#5a6478";
+    const border = styles.getPropertyValue("--border").trim() || "rgba(255,255,255,0.08)";
+
+    const pad = { top: 12, right: 10, bottom: 16, left: 32 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+    const maxWpm = Math.max(40, peak) + 12;
+
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.font = "10px JetBrains Mono, monospace";
+    ctx.fillStyle = muted;
+
+    for (let i = 0; i <= 2; i++) {
+      const y = pad.top + (plotH * i) / 2;
+      const val = Math.round(maxWpm - (maxWpm * i) / 2);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(width - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(String(val), 2, y + 3);
+    }
+
+    const coords = points.map((wpm, idx) => ({
+      x: points.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (points.length - 1)) * plotW,
+      y: pad.top + plotH - (wpm / maxWpm) * plotH,
+    }));
+
+    if (coords.length > 1) {
+      const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+      grad.addColorStop(0, `${accent}3d`);
+      grad.addColorStop(1, `${accent}00`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, pad.top + plotH);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, pad.top + plotH);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    points.forEach((wpm, idx) => {
-      const x = points.length === 1 ? width / 2 : (idx / (points.length - 1)) * (width - 16) + 8;
-      const y = height - 10 - (wpm / maxWpm) * (height - 20);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    coords.forEach((c, idx) => {
+      if (idx === 0) ctx.moveTo(c.x, c.y);
+      else ctx.lineTo(c.x, c.y);
     });
     ctx.stroke();
+
+    ctx.fillStyle = accent;
+    coords.forEach((c) => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 
   function switchRankTab(tabName) {

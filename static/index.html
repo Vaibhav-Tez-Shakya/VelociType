@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=17" />
+  <link rel="stylesheet" href="/static/styles.css?v=18" />
 </head>
 <body>
   <div class="app-shell">
@@ -539,7 +539,13 @@
 
     <!-- My History Tab -->
     <div id="history-tab-panel" class="drawer-panel hidden">
-      <canvas id="history-sparkline" width="380" height="78"></canvas>
+      <div class="history-chart-card">
+        <div class="history-chart-header">
+          <span>WPM Trend</span>
+          <span id="history-summary" class="rail-sub">Avg — &bull; Peak —</span>
+        </div>
+        <canvas id="history-sparkline" width="380" height="120"></canvas>
+      </div>
       <div id="my-history-list" class="lb-list">
         <p class="empty-note">Complete a test to see your history.</p>
       </div>
@@ -580,6 +586,6 @@
     </form>
   </div>
 
-  <script src="/static/app.js?v=17"></script>
+  <script src="/static/app.js?v=18"></script>
 </body>
 </html>
