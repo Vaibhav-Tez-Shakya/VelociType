@@ -805,6 +805,12 @@
     el.typingView.classList.add("hidden");
     el.resultsView.classList.remove("hidden");
 
+    el.resWpm.classList.remove("flap-in");
+    el.resAcc.classList.remove("flap-in");
+    void el.resWpm.offsetWidth;
+    el.resWpm.classList.add("flap-in");
+    el.resAcc.classList.add("flap-in");
+
     state.lastResult = {
       wpm: metrics.wpm,
       rawWpm: metrics.rawWpm,
@@ -1371,7 +1377,7 @@
     container.innerHTML = entries
       .map(
         (row) => `
-        <div class="lb-row ${row.is_me ? "is-me" : ""}">
+        <div class="lb-row ${row.is_me ? "is-me" : ""} ${row.rank <= 3 ? `podium-${row.rank}` : ""}">
           <span class="lb-rank">#${row.rank}</span>
           <span class="lb-name">${escapeHtml(row.player_name)}${row.verified ? '<span class="verified-mark" title="Verified account">✓</span>' : ""}</span>
           <span class="lb-wpm">${row.wpm} wpm</span>
@@ -1769,6 +1775,26 @@
   el.brandReset.addEventListener("click", () => resetTest());
   el.nextTestBtn.addEventListener("click", () => resetTest());
   el.downloadScorecardBtn.addEventListener("click", downloadScorecard);
+
+  const resultsSurface = document.querySelector(".results-surface");
+  if (resultsSurface) {
+    resultsSurface.addEventListener("mousemove", (e) => {
+      const rect = resultsSurface.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width - 0.5;
+      const ny = (e.clientY - rect.top) / rect.height - 0.5;
+      resultsSurface.style.setProperty("--tilt-x", `${(-ny * 4.5).toFixed(2)}deg`);
+      resultsSurface.style.setProperty("--tilt-y", `${(nx * 4.5).toFixed(2)}deg`);
+      resultsSurface.style.setProperty("--glare-x", `${((nx + 0.5) * 100).toFixed(1)}%`);
+      resultsSurface.style.setProperty("--glare-y", `${((ny + 0.5) * 100).toFixed(1)}%`);
+      resultsSurface.style.setProperty("--glare-opacity", "1");
+    });
+
+    resultsSurface.addEventListener("mouseleave", () => {
+      resultsSurface.style.setProperty("--tilt-x", "0deg");
+      resultsSurface.style.setProperty("--tilt-y", "0deg");
+      resultsSurface.style.setProperty("--glare-opacity", "0");
+    });
+  }
 
   // Boot
   loadPreferences();
